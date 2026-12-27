@@ -17,5 +17,6 @@ window.RTW_CONFIG_SOURCE = {
   sheetId: '1-sypfM_BjtJvTaTqIOH0hF3fJqsnIreUL4SlbbTePfQ',
   endpointUrl: 'https://script.google.com/macros/s/AKfycbzyC3oLLIycXJyzf83XzLQcprGK4IWrd5v3BxND_lCV8SPEeNnLpZLDqBzn3niLoAdRVA/exec',
   readOnlyUrl: '',
-  pollIntervalMs: 30000
+  // Check for remote changes every 5 seconds (fast sync without overloading Apps Script or older phones).
+  pollIntervalMs: 5000
 };

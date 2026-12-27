@@ -19,7 +19,7 @@ This repository uses a **Google Sheet** (100% Excel-compatible — downloadable 
 - **Anonymous read & write:** Both phones talk to one public HTTPS URL (`https://script.google.com/macros/s/.../exec`) without logging in.
 - **Instant propagation:** `doPost` updates the Sheet atomically under `LockService.getScriptLock()`, formats string/time cells as plain text (`@`) so `06:00` is never mangled into a Date serial, validates every field, rejects stale overwrites via optimistic `revision` checks, and refreshes `CacheService` immediately.
 - **CORS-safe POSTs:** Admin Mode sends `POST` with `Content-Type: text/plain;charset=utf-8` to avoid CORS `OPTIONS` preflight requests, which Apps Script Web Apps do not handle.
-- **Free polling headroom:** Polling every 30 seconds is ~2,880 requests/day, well within free Apps Script limits (unlike free-tier third-party Sheet REST proxies such as SheetDB, which cap out at ~200–500 requests/month).
+- **Fast polling headroom:** Polling every 5 seconds stays responsive without saturating Apps Script or older bedroom phones (unlike free-tier third-party Sheet REST proxies such as SheetDB, which cap out at ~200–500 requests/month).
 
 ### Alternative Modes Built In
 - **Read-only Google Sheet CSV / GVIZ URL:** If you paste a published Google Sheet CSV URL (or a standard shared Google Sheet URL), both Display and Admin can read from it anonymously (with Google CDN caching delays of ~1–5 minutes). Admin Mode disables saving while in read-only mode.
@@ -87,7 +87,7 @@ ready_to_wake/
    window.RTW_CONFIG_SOURCE = {
      endpointUrl: 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec',
      readOnlyUrl: '',
-     pollIntervalMs: 30000
+     pollIntervalMs: 5000
    };
    ```
    *(Alternatively, leave `endpointUrl` blank and paste it inside Admin Mode → **Connection & Sync**, then use **Copy Display Link** to pass `?endpoint=...` to the bedroom phone.)*
@@ -130,7 +130,7 @@ If you prefer not to deploy Apps Script and are happy editing the Sheet manually
 2. It uses its own separate web app manifest (`manifest-admin.json`) and light settings icon, so it installs cleanly as **Wake Admin** — even side by side on the same phone as **Ready to Wake**:
    - **Android Chrome:** Tap the **Install** button in the top bar (when shown) or **⋮ → Install app / Add to Home screen**.
    - **iOS Safari:** Tap **Share → Add to Home Screen**.
-3. Any changes preview instantly inside **Wake Admin** and only push to the bedroom phone after tapping **Apply Changes**. The bedroom phone checks every 30 seconds (plus immediately on wake/reconnect).
+3. Any changes preview instantly inside **Wake Admin** and only push to the bedroom phone after tapping **Apply Changes**. The bedroom phone checks every 5 seconds (plus immediately on wake/reconnect).
 
 ---
 
