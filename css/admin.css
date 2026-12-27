@@ -121,6 +121,242 @@ select {
   background: var(--surface-muted);
 }
 
+/* View layout picker bar */
+.layout-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.layout-bar-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+}
+
+.segmented.segmented-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.segmented.segmented-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 210px;
+}
+
+/* Mobile-friendly section tabs (shown when data-layout="tabs") */
+.section-tabs {
+  display: none;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 1px 4px;
+}
+
+.section-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.tab-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+.tab-btn.is-active .swatch-dot {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8);
+}
+
+/* Collapsible card header (interactive in data-layout="collapsible") */
+.section-collapse-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.section-collapse-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.collapse-chevron {
+  display: none;
+}
+
+.collapse-summary {
+  display: none;
+}
+
+.preview-top-row {
+  margin-bottom: 14px;
+}
+
+/* Standby chip in Live Preview + controls inside Schedule */
+.standby-preview-chip {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.standby-preview-chip.is-hidden {
+  display: none;
+}
+
+.standby-section {
+  margin-top: 18px;
+}
+
+.standby-color-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.standby-color-controls.is-hidden {
+  display: none;
+}
+
+/* Inline phase mini-preview shown in Tabs mode */
+.phase-inline-preview {
+  display: none;
+  width: 100%;
+  aspect-ratio: 16 / 6;
+  max-height: 128px;
+  border-radius: var(--radius-md);
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: 14px;
+  box-shadow: inset 0 0 0 1px var(--swatch-inset);
+  transition: background-color 0.3s ease;
+}
+
+.phase-inline-preview .rtw-clock {
+  --clock-base-size: clamp(1.4rem, 5.5vw, 2.5rem);
+  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 3.4rem);
+}
+
+.phase-inline-preview .rtw-clock.has-seconds {
+  --clock-base-size: clamp(1.1rem, 4.4vw, 2rem);
+  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 2.75rem);
+}
+
+/* Layout mode rules */
+body[data-layout="collapsible"] .collapse-chevron,
+body[data-layout="collapsible"] .collapse-summary {
+  display: inline-flex;
+}
+
+body[data-layout="collapsible"] .section-collapse-head {
+  cursor: pointer;
+  margin-bottom: 0;
+  user-select: none;
+}
+
+body[data-layout="collapsible"] .view-section:not(.is-collapsed) .section-collapse-head {
+  margin-bottom: 14px;
+}
+
+body[data-layout="collapsible"] .view-section.is-collapsed .section-content {
+  display: none;
+}
+
+body[data-layout="collapsible"] .view-section.is-collapsed .collapse-chevron {
+  transform: rotate(-90deg);
+}
+
+body[data-layout="collapsible"] .phases-grid {
+  grid-template-columns: 1fr !important;
+}
+
+body[data-layout="collapsible"] .phase-card {
+  padding-top: 20px;
+}
+
+body[data-layout="collapsible"] .phase-card .section-collapse-head {
+  margin-bottom: 0;
+}
+
+body[data-layout="collapsible"] .phase-card:not(.is-collapsed) .section-collapse-head {
+  margin-bottom: 12px;
+}
+
+body[data-layout="collapsible"] .phase-card .phase-inline-preview {
+  display: flex;
+}
+
+body[data-layout="collapsible"] .phases-heading {
+  margin-bottom: -6px;
+}
+
+body[data-layout="tabs"] .section-tabs {
+  display: flex;
+}
+
+body[data-layout="tabs"] .phases-heading {
+  display: none;
+}
+
+body[data-layout="tabs"] .phases-grid {
+  display: block;
+}
+
+body[data-layout="tabs"] .phases-grid:not(.has-active-tab) {
+  display: none;
+}
+
+body[data-layout="tabs"] .view-section {
+  display: none;
+}
+
+body[data-layout="tabs"] .view-section.is-tab-active {
+  display: block;
+}
+
+body[data-layout="tabs"] .phase-card .phase-inline-preview {
+  display: flex;
+}
+
 /* Main container */
 .admin-main {
   max-width: 1080px;
@@ -654,6 +890,17 @@ select {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+  margin-bottom: 0;
+}
+
+.phase-card-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.phase-card .section-collapse-head {
   margin-bottom: 16px;
 }
 

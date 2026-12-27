@@ -5,6 +5,8 @@ updatedAt,2026-12-27T21:00:00.000Z,string,Last configuration update (ISO 8601 UT
 timezone,America/New_York,string,IANA timezone for schedule evaluation,2026-12-27T21:00:00.000Z
 schedule.id,default,string,Active schedule identifier,2026-12-27T21:00:00.000Z
 schedule.startTime,06:00,string,Daily cycle start time (24h HH:MM),2026-12-27T21:00:00.000Z
+schedule.standby.mode,last-phase,string,Outside-cycle mode (last-phase or color),2026-12-27T21:00:00.000Z
+schedule.standby.backgroundColor,#0A0E17,string,Outside-cycle solid HEX color (when mode=color),2026-12-27T21:00:00.000Z
 phase.red.label,Red,string,Display name for Red phase,2026-12-27T21:00:00.000Z
 phase.red.order,1,number,Sequence order for Red phase,2026-12-27T21:00:00.000Z
 phase.red.durationMinutes,30,number,Duration of Red phase in minutes,2026-12-27T21:00:00.000Z

@@ -9,15 +9,18 @@
   const { Schema, Schedule, Sync, ClockView } = window.RTW;
 
   const stage = document.getElementById('display-stage');
+  const syncGlowRing = document.getElementById('sync-glow-ring');
   const metaThemeColor = document.getElementById('meta-theme-color');
   const clockEls = ClockView.createClockElements();
   stage.appendChild(clockEls.wrapper);
+  let syncGlowTimerId = null;
 
   let activeConfig = Sync.loadCachedDisplayConfig() || Schema.createDefaultConfig();
   let syncTarget = Sync.getSyncTarget();
 
   // Track rendered visual signature so unchanged polls never restart CSS transitions.
   let hasRenderedOnce = false;
+  let hasCompletedInitialSync = false;
   let lastBgColor = null;
   let lastClockKey = null;
   let lastPhaseId = null;
@@ -66,7 +69,9 @@
 
     // 2. Update accessible label only when phase changes.
     if (phase.id !== lastPhaseId) {
-      const meaning = (Schema.PHASE_META[phase.id] && Schema.PHASE_META[phase.id].meaning) || phase.label;
+      const meaning = phase.id === 'standby'
+        ? 'Between wake-up cycles'
+        : ((Schema.PHASE_META[phase.id] && Schema.PHASE_META[phase.id].meaning) || phase.label);
       stage.setAttribute('aria-label', `${phase.label}: ${meaning}`);
       lastPhaseId = phase.id;
     }
@@ -104,6 +109,38 @@
     renderTimerId = setTimeout(renderAndSchedule, delay);
   }
 
+  function triggerSyncGlow(bgHex) {
+    if (!syncGlowRing) return;
+    if (syncGlowTimerId !== null) {
+      clearTimeout(syncGlowTimerId);
+      syncGlowTimerId = null;
+    }
+    const norm = Schema.normalizeHex(bgHex) || '#0F172A';
+    const r = parseInt(norm.slice(1, 3), 16);
+    const g = parseInt(norm.slice(3, 5), 16);
+    const b = parseInt(norm.slice(5, 7), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+    // Pick crisp high-contrast edge glow on both dark/colored and very bright backgrounds.
+    if (lum > 0.72) {
+      syncGlowRing.style.setProperty('--sync-glow-color', 'rgba(15, 23, 42, 0.85)');
+      syncGlowRing.style.setProperty('--sync-glow-halo', 'rgba(15, 23, 42, 0.45)');
+    } else {
+      syncGlowRing.style.setProperty('--sync-glow-color', 'rgba(255, 255, 255, 0.95)');
+      syncGlowRing.style.setProperty('--sync-glow-halo', 'rgba(255, 255, 255, 0.65)');
+    }
+
+    syncGlowRing.classList.remove('is-glowing');
+    // Force reflow so consecutive updates cleanly replay the full 3s animation.
+    void syncGlowRing.offsetWidth;
+    syncGlowRing.classList.add('is-glowing');
+
+    syncGlowTimerId = setTimeout(() => {
+      syncGlowRing.classList.remove('is-glowing');
+      syncGlowTimerId = null;
+    }, 3150);
+  }
+
   function applyIncomingConfig(remoteConfig, forceOverwrite) {
     if (!forceOverwrite && !Schema.isRemoteNewer(activeConfig, remoteConfig)) {
       return false;
@@ -116,6 +153,12 @@
 
     if (prevSig !== nextSig) {
       renderAndSchedule();
+      // Glow border for 3s only when a live update arrives after the initial sync.
+      if (hasCompletedInitialSync || syncTarget.mode === 'local') {
+        if (hasRenderedOnce) {
+          triggerSyncGlow(lastBgColor);
+        }
+      }
     }
     return true;
   }
@@ -143,6 +186,7 @@
       if (result.ok && result.config) {
         consecutiveFailures = 0;
         applyIncomingConfig(result.config, false);
+        hasCompletedInitialSync = true;
       } else {
         consecutiveFailures = Math.min(consecutiveFailures + 1, 6);
       }

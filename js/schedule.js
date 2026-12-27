@@ -223,10 +223,36 @@
       }
     }
 
+    const standbyCfg = (config.schedule && config.schedule.standby) || Schema.DEFAULT_STANDBY;
+    let resolvedPhase = activeSegment.phase;
+    let resolvedPhaseId = activeSegment.phaseId;
+    let resolvedPhaseIndex = activeSegment.index;
+    if (inPostCycleHold && standbyCfg.mode === 'color') {
+      resolvedPhaseId = 'standby';
+      resolvedPhaseIndex = segments.length;
+      resolvedPhase = {
+        id: 'standby',
+        label: 'Standby',
+        order: segments.length + 1,
+        durationMinutes: Math.max(0, Math.round((nextCycleStartMs - cycleEndMs) / 60000)),
+        backgroundColor: Schema.normalizeHex(standbyCfg.backgroundColor) || Schema.DEFAULT_STANDBY.backgroundColor,
+        clock: {
+          enabled: false,
+          color: '#FFFFFF',
+          opacity: 0.8,
+          showSeconds: false,
+          font: 'rounded',
+          scale: 1,
+          style: 'solid',
+          glow: 'none'
+        }
+      };
+    }
+
     return {
-      phase: activeSegment.phase,
-      phaseId: activeSegment.phaseId,
-      phaseIndex: activeSegment.index,
+      phase: resolvedPhase,
+      phaseId: resolvedPhaseId,
+      phaseIndex: resolvedPhaseIndex,
       inPostCycleHold,
       cycleStartMs,
       cycleEndMs,

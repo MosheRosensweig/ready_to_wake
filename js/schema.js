@@ -56,6 +56,13 @@
     glow: 'none'
   };
 
+  const STANDBY_MODES = ['last-phase', 'color'];
+  const DEFAULT_STANDBY = {
+    mode: 'last-phase',
+    backgroundColor: '#0A0E17',
+    presets: ['#000000', '#0A0E17', '#0F172A', '#1E1B4B', '#1C1917']
+  };
+
   // Ordered registry of phases supported by the current 3-phase UI.
   // Adding phases later only requires registering metadata here (or reading dynamic phase.* keys).
   const PHASE_IDS = ['red', 'yellow', 'green'];
@@ -203,6 +210,10 @@
       schedule: {
         id: 'default',
         startTime: '06:00',
+        standby: {
+          mode: DEFAULT_STANDBY.mode,
+          backgroundColor: DEFAULT_STANDBY.backgroundColor
+        },
         phases
       }
     };
@@ -350,6 +361,22 @@
       ? scheduleRaw.id.trim()
       : 'default';
 
+    // Optional standby/outside-cycle background settings (backward compatible).
+    const standbyRaw = scheduleRaw.standby && typeof scheduleRaw.standby === 'object' ? scheduleRaw.standby : {};
+    const standbyMode = standbyRaw.mode !== undefined && standbyRaw.mode !== null && String(standbyRaw.mode).trim() !== ''
+      ? String(standbyRaw.mode).trim().toLowerCase()
+      : DEFAULT_STANDBY.mode;
+    if (!STANDBY_MODES.includes(standbyMode)) {
+      errors.push('Outside-cycle mode must be "last-phase" or "color".');
+    }
+    const standbyBgInput = standbyRaw.backgroundColor !== undefined && standbyRaw.backgroundColor !== null && String(standbyRaw.backgroundColor).trim() !== ''
+      ? standbyRaw.backgroundColor
+      : DEFAULT_STANDBY.backgroundColor;
+    const standbyBg = normalizeHex(standbyBgInput);
+    if (!standbyBg) {
+      errors.push('Outside-cycle background color must be a valid 6-digit HEX color.');
+    }
+
     const phasesRaw = scheduleRaw.phases;
     if (!phasesRaw || typeof phasesRaw !== 'object') {
       return { valid: false, errors: ['Missing phase definitions.'], config: null };
@@ -481,6 +508,10 @@
         schedule: {
           id: scheduleId,
           startTime,
+          standby: {
+            mode: STANDBY_MODES.includes(standbyMode) ? standbyMode : DEFAULT_STANDBY.mode,
+            backgroundColor: standbyBg || DEFAULT_STANDBY.backgroundColor
+          },
           phases
         }
       }
@@ -514,11 +545,16 @@
         glow: p.clock.glow || DEFAULT_CLOCK_APPEARANCE.glow
       }
     }));
+    const standby = (config.schedule && config.schedule.standby) || DEFAULT_STANDBY;
     return JSON.stringify({
       version: config.version,
       timezone: config.timezone,
       scheduleId: config.schedule.id,
       startTime: config.schedule.startTime,
+      standby: {
+        mode: standby.mode || DEFAULT_STANDBY.mode,
+        backgroundColor: standby.backgroundColor || DEFAULT_STANDBY.backgroundColor
+      },
       phases: ordered
     });
   }
@@ -544,6 +580,7 @@
 
   function configToRows(config) {
     const ts = config.updatedAt || new Date().toISOString();
+    const standby = (config.schedule && config.schedule.standby) || DEFAULT_STANDBY;
     const rows = [
       ['key', 'value', 'type', 'description', 'updated_at'],
       ['version', String(config.version), 'number', 'Schema version', ts],
@@ -551,7 +588,9 @@
       ['updatedAt', ts, 'string', 'Last configuration update (ISO 8601 UTC)', ts],
       ['timezone', config.timezone, 'string', 'IANA timezone for schedule evaluation', ts],
       ['schedule.id', config.schedule.id || 'default', 'string', 'Active schedule identifier', ts],
-      ['schedule.startTime', config.schedule.startTime, 'string', 'Daily cycle start time (24h HH:MM)', ts]
+      ['schedule.startTime', config.schedule.startTime, 'string', 'Daily cycle start time (24h HH:MM)', ts],
+      ['schedule.standby.mode', standby.mode || DEFAULT_STANDBY.mode, 'string', 'Outside-cycle mode (last-phase or color)', ts],
+      ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY.backgroundColor, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts]
     ];
 
     for (const phase of getOrderedPhases(config)) {
@@ -638,6 +677,10 @@
       schedule: {
         id: map['schedule.id'] || 'default',
         startTime: map['schedule.startTime'],
+        standby: {
+          mode: map['schedule.standby.mode'],
+          backgroundColor: map['schedule.standby.backgroundColor']
+        },
         phases
       }
     });
@@ -763,6 +806,8 @@
     CLOCK_GLOWS,
     CLOCK_GLOW_IDS,
     DEFAULT_CLOCK_APPEARANCE,
+    STANDBY_MODES,
+    DEFAULT_STANDBY,
     PHASE_IDS,
     PHASE_META,
     COMMON_TIMEZONES,

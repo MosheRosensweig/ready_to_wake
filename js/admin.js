@@ -19,6 +19,26 @@
     previewDisplayLink: document.getElementById('preview-display-link'),
     syncDisplayUrlLink: document.getElementById('sync-display-url-link'),
 
+    layoutOptBtns: Array.from(document.querySelectorAll('[data-layout-opt]')),
+    tabBtns: Array.from(document.querySelectorAll('.tab-btn')),
+    tabDots: {
+      red: document.getElementById('tab-dot-red'),
+      yellow: document.getElementById('tab-dot-yellow'),
+      green: document.getElementById('tab-dot-green')
+    },
+    phasesGridWrap: document.getElementById('phases-grid'),
+    summaryPreview: document.getElementById('summary-preview'),
+    standbyPreviewChip: document.getElementById('standby-preview-chip'),
+    standbyPreviewDot: document.getElementById('standby-preview-dot'),
+    standbyPreviewText: document.getElementById('standby-preview-text'),
+    btnStandbyLast: document.getElementById('btn-standby-last'),
+    btnStandbyColor: document.getElementById('btn-standby-color'),
+    standbyColorControls: document.getElementById('standby-color-controls'),
+    standbyPickerWrap: document.getElementById('standby-picker-wrap'),
+    inputStandbyPicker: document.getElementById('input-standby-picker'),
+    inputStandbyHex: document.getElementById('input-standby-hex'),
+    standbyPresets: document.getElementById('standby-presets'),
+
     errorBanner: document.getElementById('error-banner'),
     errorBannerTitle: document.getElementById('error-banner-title'),
     errorBannerBody: document.getElementById('error-banner-body'),
@@ -105,6 +125,116 @@
     stepFills: []
   };
 
+  // Layout mode state (All / Collapsible Cards / Tabs)
+  const LAYOUT_STORAGE_KEY = 'rtw.admin.layout.v1';
+  let currentLayout = 'all';
+  let activeTab = 'preview';
+  const collapsedSections = new Set(['schedule', 'red', 'yellow', 'green']);
+
+  function setActiveTab(tabId) {
+    activeTab = tabId;
+    dom.tabBtns.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.tab === tabId);
+    });
+    const isPhaseTab = Schema.PHASE_IDS.includes(tabId);
+    if (dom.phasesGridWrap) {
+      dom.phasesGridWrap.classList.toggle('has-active-tab', isPhaseTab);
+    }
+    document.querySelectorAll('.view-section').forEach((sec) => {
+      sec.classList.toggle('is-tab-active', sec.dataset.section === tabId);
+    });
+    if (tabId === 'sync' && dom.syncDetails) {
+      dom.syncDetails.open = true;
+    }
+  }
+
+  function applyLayoutMode(mode) {
+    const valid = ['all', 'collapsible', 'tabs'].includes(mode) ? mode : 'all';
+    currentLayout = valid;
+    document.body.setAttribute('data-layout', valid);
+    dom.layoutOptBtns.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.layoutOpt === valid);
+    });
+    if (valid === 'tabs') {
+      setActiveTab(activeTab);
+    }
+    if (valid === 'collapsible') {
+      document.querySelectorAll('.view-section[data-section]').forEach((sec) => {
+        const key = sec.dataset.section;
+        if (key === 'sync') return; // native <details> handles Sync
+        const isCollapsed = collapsedSections.has(key);
+        sec.classList.toggle('is-collapsed', isCollapsed);
+        const head = sec.querySelector('.section-collapse-head');
+        if (head) head.setAttribute('aria-expanded', String(!isCollapsed));
+      });
+    } else {
+      document.querySelectorAll('.view-section.is-collapsed').forEach((sec) => {
+        sec.classList.remove('is-collapsed');
+        const head = sec.querySelector('.section-collapse-head');
+        if (head) head.setAttribute('aria-expanded', 'true');
+      });
+    }
+    try {
+      localStorage.setItem(LAYOUT_STORAGE_KEY, valid);
+    } catch (_) {}
+  }
+
+  function wireCollapseHeader(headEl, sectionEl, key) {
+    const toggle = () => {
+      if (currentLayout !== 'collapsible') return;
+      if (collapsedSections.has(key)) {
+        collapsedSections.delete(key);
+      } else {
+        collapsedSections.add(key);
+      }
+      const isCollapsed = collapsedSections.has(key);
+      sectionEl.classList.toggle('is-collapsed', isCollapsed);
+      headEl.setAttribute('aria-expanded', String(!isCollapsed));
+    };
+    headEl.addEventListener('click', toggle);
+    headEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (currentLayout !== 'collapsible') return;
+        e.preventDefault();
+        toggle();
+      }
+    });
+  }
+
+  let standbyPresetBtns = [];
+  function buildStandbyPresets() {
+    if (!dom.standbyPresets) return;
+    dom.standbyPresets.innerHTML = '';
+    standbyPresetBtns = Schema.DEFAULT_STANDBY.presets.map((hex) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'preset-dot';
+      dot.style.backgroundColor = hex;
+      dot.title = hex;
+      dot.setAttribute('aria-label', `Set standby color to ${hex}`);
+      dot.addEventListener('click', () => {
+        ensureStandby();
+        draftConfig.schedule.standby.backgroundColor = hex;
+        dom.inputStandbyPicker.value = hex;
+        dom.inputStandbyHex.value = hex;
+        dom.inputStandbyHex.classList.remove('is-invalid');
+        onDraftChanged();
+      });
+      dom.standbyPresets.appendChild(dot);
+      return { hex, el: dot };
+    });
+  }
+
+  function ensureStandby() {
+    if (!draftConfig.schedule.standby) {
+      draftConfig.schedule.standby = {
+        mode: Schema.DEFAULT_STANDBY.mode,
+        backgroundColor: Schema.DEFAULT_STANDBY.backgroundColor
+      };
+    }
+    return draftConfig.schedule.standby;
+  }
+
   function populateTimezones(selectedTz) {
     const detected = Schema.detectTimeZone();
     const tzSet = new Set(Schema.COMMON_TIMEZONES);
@@ -160,8 +290,21 @@
       previewBtn.appendChild(screen);
       previewBtn.appendChild(caption);
       previewBtn.addEventListener('click', () => {
+        if (currentLayout === 'tabs') {
+          setActiveTab(id);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
         const card = document.getElementById(`phase-card-${id}`);
-        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (card) {
+          if (currentLayout === 'collapsible' && collapsedSections.has(id)) {
+            collapsedSections.delete(id);
+            card.classList.remove('is-collapsed');
+            const head = card.querySelector('.section-collapse-head');
+            if (head) head.setAttribute('aria-expanded', 'true');
+          }
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       });
 
       dom.previewGrid.appendChild(previewBtn);
@@ -237,15 +380,19 @@
 
       // 3. Full Phase Customization Card
       const card = document.createElement('article');
-      card.className = 'card phase-card';
+      card.className = 'card phase-card view-section';
       card.id = `phase-card-${id}`;
+      card.dataset.section = id;
 
       const accent = document.createElement('div');
       accent.className = 'phase-card-accent';
       card.appendChild(accent);
 
       const head = document.createElement('div');
-      head.className = 'phase-card-head';
+      head.className = 'phase-card-head section-collapse-head';
+      head.setAttribute('role', 'button');
+      head.setAttribute('tabindex', '0');
+      head.setAttribute('aria-expanded', 'true');
       const tGroup = document.createElement('div');
       tGroup.className = 'phase-title-group';
       const badge = document.createElement('span');
@@ -261,11 +408,30 @@
       tStack.appendChild(meaning);
       tGroup.appendChild(badge);
       tGroup.appendChild(tStack);
+      const headRight = document.createElement('div');
+      headRight.className = 'phase-card-head-right';
       const durPill = document.createElement('span');
       durPill.className = 'pill pill-muted';
+      const chevron = document.createElement('span');
+      chevron.className = 'settings-chevron collapse-chevron';
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.textContent = '▼';
+      headRight.appendChild(durPill);
+      headRight.appendChild(chevron);
       head.appendChild(tGroup);
-      head.appendChild(durPill);
+      head.appendChild(headRight);
       card.appendChild(head);
+      wireCollapseHeader(head, card, id);
+
+      const content = document.createElement('div');
+      content.className = 'section-content';
+
+      // Compact live preview shown in Tabs / Collapsible modes
+      const inlinePreview = document.createElement('div');
+      inlinePreview.className = 'phase-inline-preview';
+      const inlineClockEls = ClockView.createClockElements();
+      inlinePreview.appendChild(inlineClockEls.wrapper);
+      content.appendChild(inlinePreview);
 
       // Background color subsection
       const bgSection = document.createElement('div');
@@ -349,7 +515,7 @@
       bgSection.appendChild(bgTitle);
       bgSection.appendChild(bgControl);
       bgSection.appendChild(bgPresetsWrap);
-      card.appendChild(bgSection);
+      content.appendChild(bgSection);
 
       // Clock Display subsection
       const clockSection = document.createElement('div');
@@ -629,7 +795,8 @@
       clockSection.appendChild(clockTitle);
       clockSection.appendChild(enableRow);
       clockSection.appendChild(details);
-      card.appendChild(clockSection);
+      content.appendChild(clockSection);
+      card.appendChild(content);
 
       dom.phasesGrid.appendChild(card);
 
@@ -637,6 +804,8 @@
         accent,
         badge,
         durPill,
+        inlinePreview,
+        inlineClockEls,
         bgPickerWrap,
         bgPicker,
         bgHex,
@@ -674,6 +843,11 @@
   function syncFormFromDraft() {
     dom.inputStartTime.value = draftConfig.schedule.startTime;
     populateTimezones(draftConfig.timezone);
+
+    const standby = ensureStandby();
+    dom.inputStandbyPicker.value = standby.backgroundColor;
+    dom.inputStandbyHex.value = standby.backgroundColor;
+    dom.inputStandbyHex.classList.remove('is-invalid');
 
     for (const id of Schema.PHASE_IDS) {
       const p = draftConfig.schedule.phases[id];
@@ -780,12 +954,34 @@
     }
 
     const lastPhase = timeline.segments[timeline.segments.length - 1].phase;
+    const standby = ensureStandby();
     if (total > Schema.MAX_CYCLE_MINUTES) {
       dom.timelineNote.textContent = `Total duration exceeds 24 hours (${total} min). Reduce one or more phases to fit inside a daily cycle.`;
     } else if (timeline.remainsInFinalPhaseUntilNextStart) {
-      dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display stays on ${lastPhase.label} until the next ${timeline.nextStartLabel} cycle.`;
+      if (standby.mode === 'color') {
+        dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display switches to custom color ${standby.backgroundColor} (no clock) until the next ${timeline.nextStartLabel} cycle.`;
+      } else {
+        dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display stays on ${lastPhase.label} until the next ${timeline.nextStartLabel} cycle.`;
+      }
     } else {
       dom.timelineNote.textContent = `This cycle spans a full 24 hours, restarting immediately at ${timeline.nextStartLabel}.`;
+    }
+
+    // Update Standby controls & Live Preview chip
+    const isStandbyColor = standby.mode === 'color';
+    dom.btnStandbyLast.textContent = `Stay on ${lastPhase.label}`;
+    dom.btnStandbyLast.classList.toggle('is-active', !isStandbyColor);
+    dom.btnStandbyColor.classList.toggle('is-active', isStandbyColor);
+    dom.standbyColorControls.classList.toggle('is-hidden', !isStandbyColor);
+    dom.standbyPickerWrap.style.backgroundColor = standby.backgroundColor;
+    standbyPresetBtns.forEach(({ hex, el }) => {
+      el.classList.toggle('is-active', hex.toUpperCase() === standby.backgroundColor.toUpperCase());
+    });
+    dom.standbyPreviewChip.classList.toggle('is-hidden', !isStandbyColor);
+    dom.standbyPreviewDot.style.backgroundColor = standby.backgroundColor;
+    dom.standbyPreviewText.textContent = `Between cycles: ${standby.backgroundColor} (no clock)`;
+    if (dom.summaryPreview) {
+      dom.summaryPreview.textContent = isStandbyColor ? '3 phases + standby' : '3 phases';
     }
   }
 
@@ -821,10 +1017,16 @@
       dr.input.classList.toggle('is-invalid', !isDurValid);
       dr.human.textContent = isDurValid ? Schedule.formatDuration(p.durationMinutes) : 'Enter 1–1440 min';
 
-      // Phase card styling
+      // Phase card styling & inline preview
       cr.accent.style.backgroundColor = p.backgroundColor;
       cr.badge.style.backgroundColor = p.backgroundColor;
-      cr.durPill.textContent = isDurValid ? Schedule.formatDuration(p.durationMinutes) : 'Invalid';
+      if (dom.tabDots[id]) dom.tabDots[id].style.backgroundColor = p.backgroundColor;
+      cr.inlinePreview.style.backgroundColor = p.backgroundColor;
+      cr.inlineClockEls.wrapper.classList.toggle('has-seconds', Boolean(p.clock.enabled && p.clock.showSeconds));
+      ClockView.applyClockState(cr.inlineClockEls, p.clock, nowMs, tz);
+      cr.durPill.textContent = isDurValid
+        ? `${Schedule.formatDuration(p.durationMinutes)}${p.clock.enabled ? ' · Clock' : ''}`
+        : 'Invalid';
       cr.bgPickerWrap.style.backgroundColor = p.backgroundColor;
       cr.cPickerWrap.style.backgroundColor = p.clock.color;
 
@@ -1061,8 +1263,12 @@
     for (const id of Schema.PHASE_IDS) {
       const p = draftConfig.schedule.phases[id];
       const pr = previewRefs[id];
+      const cr = phaseRefs[id];
       if (p.clock.enabled && p.clock.showSeconds) needsSeconds = true;
       ClockView.applyClockState(pr.clockEls, p.clock, nowMs, tz);
+      if (cr && cr.inlineClockEls) {
+        ClockView.applyClockState(cr.inlineClockEls, p.clock, nowMs, tz);
+      }
     }
 
     if (demo.open && demo.activeIndex >= 0) {
@@ -1517,9 +1723,71 @@
     });
   }
 
+  dom.btnStandbyLast.addEventListener('click', () => {
+    ensureStandby().mode = 'last-phase';
+    onDraftChanged();
+  });
+  dom.btnStandbyColor.addEventListener('click', () => {
+    ensureStandby().mode = 'color';
+    onDraftChanged();
+  });
+  dom.inputStandbyPicker.addEventListener('input', () => {
+    const norm = Schema.normalizeHex(dom.inputStandbyPicker.value);
+    if (norm) {
+      ensureStandby().backgroundColor = norm;
+      dom.inputStandbyHex.value = norm;
+      dom.inputStandbyHex.classList.remove('is-invalid');
+      onDraftChanged();
+    }
+  });
+  dom.inputStandbyHex.addEventListener('input', () => {
+    const norm = Schema.normalizeHex(dom.inputStandbyHex.value);
+    if (norm) {
+      ensureStandby().backgroundColor = norm;
+      dom.inputStandbyPicker.value = norm;
+      dom.inputStandbyHex.classList.remove('is-invalid');
+      onDraftChanged();
+    } else {
+      dom.inputStandbyHex.classList.add('is-invalid');
+    }
+  });
+  dom.inputStandbyHex.addEventListener('blur', () => {
+    const norm = Schema.normalizeHex(dom.inputStandbyHex.value);
+    if (norm) {
+      dom.inputStandbyHex.value = norm;
+    } else {
+      dom.inputStandbyHex.value = ensureStandby().backgroundColor;
+    }
+    dom.inputStandbyHex.classList.remove('is-invalid');
+  });
+
+  // Layout picker & tabs
+  dom.layoutOptBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyLayoutMode(btn.dataset.layoutOpt);
+    });
+  });
+  dom.tabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setActiveTab(btn.dataset.tab);
+    });
+  });
+  document.querySelectorAll('.section-collapse-head[data-collapse-target]').forEach((head) => {
+    const key = head.dataset.collapseTarget;
+    const sec = head.closest('.view-section');
+    if (sec) wireCollapseHeader(head, sec, key);
+  });
+
   // Bootstrap
   registerServiceWorker();
+  buildStandbyPresets();
   buildDynamicSections();
+  let savedLayout = 'all';
+  try {
+    const stored = localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (stored === 'all' || stored === 'collapsible' || stored === 'tabs') savedLayout = stored;
+  } catch (_) {}
+  applyLayoutMode(savedLayout);
   syncFormFromDraft();
   refreshConnectionUi();
   loadConfigFromSource(true).then(() => {

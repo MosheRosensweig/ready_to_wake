@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/admin.css">
 </head>
-<body>
+<body data-layout="all">
   <header class="app-header">
     <div class="app-header-inner">
       <div class="brand">
@@ -52,6 +52,26 @@
   </header>
 
   <main class="admin-main">
+    <!-- View layout picker (All / Collapsible Cards / Tabs) -->
+    <div class="layout-bar">
+      <span class="layout-bar-label">View</span>
+      <div class="segmented segmented-3" role="group" aria-label="Admin layout view">
+        <button class="segmented-btn is-active" type="button" data-layout-opt="all">All</button>
+        <button class="segmented-btn" type="button" data-layout-opt="collapsible">Cards</button>
+        <button class="segmented-btn" type="button" data-layout-opt="tabs">Tabs</button>
+      </div>
+    </div>
+
+    <!-- Mobile-friendly section tabs (visible only when View = Tabs) -->
+    <nav class="section-tabs" id="section-tabs" aria-label="Admin sections">
+      <button class="tab-btn is-active" type="button" data-tab="preview">Preview</button>
+      <button class="tab-btn" type="button" data-tab="schedule">Schedule</button>
+      <button class="tab-btn" type="button" data-tab="red"><span class="swatch-dot" id="tab-dot-red"></span>Red</button>
+      <button class="tab-btn" type="button" data-tab="yellow"><span class="swatch-dot" id="tab-dot-yellow"></span>Yellow</button>
+      <button class="tab-btn" type="button" data-tab="green"><span class="swatch-dot" id="tab-dot-green"></span>Green</button>
+      <button class="tab-btn" type="button" data-tab="sync">Sync</button>
+    </nav>
+
     <!-- Alerts for errors, conflicts, and local mode notice -->
     <div class="banner banner-err is-hidden" id="error-banner" role="alert">
       <span class="banner-title" id="error-banner-title">Could not save changes</span>
@@ -73,68 +93,100 @@
     </div>
 
     <!-- Live Visual Previews -->
-    <section class="card" aria-labelledby="preview-heading">
-      <div class="card-header">
-        <div>
+    <section class="card view-section" data-section="preview" aria-labelledby="preview-heading">
+      <div class="section-collapse-head" data-collapse-target="preview" role="button" tabindex="0" aria-expanded="true">
+        <div class="section-collapse-title">
           <h1 class="card-title" id="preview-heading">Live Preview</h1>
-          <p class="card-subtitle">Matches your current settings. Tap any phase to edit it.</p>
+          <span class="pill pill-muted collapse-summary" id="summary-preview">3 phases</span>
         </div>
-        <div class="demo-cta-row">
-          <button class="btn btn-dark" type="button" id="btn-play-demo">
-            <span aria-hidden="true">▶</span>
-            Play Transition Demo
-          </button>
-          <a class="btn btn-secondary" id="preview-display-link" href="./index.html" target="_blank" rel="noopener">
-            Open Display ↗
-          </a>
+        <span class="settings-chevron collapse-chevron" aria-hidden="true">▼</span>
+      </div>
+      <div class="section-content">
+        <div class="card-header preview-top-row">
+          <p class="card-subtitle">Matches your current settings. Tap any phase to edit it.</p>
+          <div class="demo-cta-row">
+            <button class="btn btn-dark" type="button" id="btn-play-demo">
+              <span aria-hidden="true">▶</span>
+              Play Transition Demo
+            </button>
+            <a class="btn btn-secondary" id="preview-display-link" href="./index.html" target="_blank" rel="noopener">
+              Open Display ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="preview-grid" id="preview-grid"></div>
+        <div class="standby-preview-chip is-hidden" id="standby-preview-chip">
+          <span class="swatch-dot" id="standby-preview-dot"></span>
+          <span id="standby-preview-text">Between cycles: Custom color</span>
         </div>
       </div>
-
-      <div class="preview-grid" id="preview-grid"></div>
     </section>
 
     <!-- Schedule Settings -->
-    <section class="card" aria-labelledby="schedule-heading">
-      <div class="card-header">
-        <div>
+    <section class="card view-section" data-section="schedule" aria-labelledby="schedule-heading">
+      <div class="section-collapse-head" data-collapse-target="schedule" role="button" tabindex="0" aria-expanded="true">
+        <div class="section-collapse-title">
           <h2 class="card-title" id="schedule-heading">Schedule</h2>
-          <p class="card-subtitle">Set when the morning cycle starts and how long each phase lasts.</p>
+          <span class="pill pill-muted" id="total-duration-pill">3 hrs total</span>
         </div>
-        <span class="pill pill-muted" id="total-duration-pill">3 hrs total</span>
+        <span class="settings-chevron collapse-chevron" aria-hidden="true">▼</span>
       </div>
+      <div class="section-content">
+        <p class="card-subtitle" style="margin-bottom: 14px;">Set when the morning cycle starts, how long each phase lasts, and what shows between cycles.</p>
 
-      <div class="schedule-top-grid">
-        <div class="field">
-          <label class="field-label" for="input-start-time">
-            <span>Start time</span>
-            <span class="field-hint" id="start-time-echo">6:00 AM</span>
-          </label>
-          <input class="input" type="time" id="input-start-time" value="06:00" step="60" required>
+        <div class="schedule-top-grid">
+          <div class="field">
+            <label class="field-label" for="input-start-time">
+              <span>Start time</span>
+              <span class="field-hint" id="start-time-echo">6:00 AM</span>
+            </label>
+            <input class="input" type="time" id="input-start-time" value="06:00" step="60" required>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="input-timezone">
+              <span>Timezone</span>
+              <span class="field-hint" id="timezone-now-echo"></span>
+            </label>
+            <select class="select" id="input-timezone"></select>
+          </div>
         </div>
 
-        <div class="field">
-          <label class="field-label" for="input-timezone">
-            <span>Timezone</span>
-            <span class="field-hint" id="timezone-now-echo"></span>
-          </label>
-          <select class="select" id="input-timezone"></select>
+        <div class="timeline-box" aria-live="polite">
+          <div class="timeline-bar" id="timeline-bar"></div>
+          <div class="timeline-legend" id="timeline-legend"></div>
+          <p class="timeline-note" id="timeline-note"></p>
+        </div>
+
+        <div class="duration-grid" id="duration-grid"></div>
+
+        <!-- Outside Wake Cycle (Standby) Background -->
+        <div class="subsection standby-section">
+          <p class="subsection-title">Between Wake-Up Cycles</p>
+          <p class="help-text" id="standby-desc">Choose what the display shows after the last phase ends and until the next start time.</p>
+          <div class="segmented segmented-2" role="group" aria-label="Outside wake cycle mode">
+            <button class="segmented-btn is-active" type="button" id="btn-standby-last">Stay on Green</button>
+            <button class="segmented-btn" type="button" id="btn-standby-color">Custom Color</button>
+          </div>
+          <div class="standby-color-controls is-hidden" id="standby-color-controls">
+            <div class="color-control">
+              <label class="color-picker-wrap" id="standby-picker-wrap" aria-label="Standby background color picker">
+                <input type="color" class="color-picker-input" id="input-standby-picker" value="#0A0E17">
+              </label>
+              <input type="text" class="input hex-input" id="input-standby-hex" maxlength="7" value="#0A0E17" spellcheck="false" aria-label="Standby background HEX code">
+            </div>
+            <div class="preset-row" id="standby-presets"></div>
+          </div>
         </div>
       </div>
-
-      <div class="timeline-box" aria-live="polite">
-        <div class="timeline-bar" id="timeline-bar"></div>
-        <div class="timeline-legend" id="timeline-legend"></div>
-        <p class="timeline-note" id="timeline-note"></p>
-      </div>
-
-      <div class="duration-grid" id="duration-grid"></div>
     </section>
 
-    <h2 class="section-heading">Colors &amp; Clock Display</h2>
+    <h2 class="section-heading phases-heading">Colors &amp; Clock Display</h2>
     <section class="phases-grid" id="phases-grid" aria-label="Phase customization cards"></section>
 
     <!-- Connection & Sync Settings -->
-    <details class="card settings-details" id="sync-details">
+    <details class="card settings-details view-section" data-section="sync" id="sync-details">
       <summary class="settings-summary">
         <span class="settings-summary-title">
           Connection &amp; Sync
