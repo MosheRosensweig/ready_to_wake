@@ -12,10 +12,10 @@
  * NEVER put private API keys, OAuth secrets, or service-account credentials here.
  */
 window.RTW_CONFIG_SOURCE = {
-  // Connected Google Sheet (reference only — set endpointUrl to the deployed Apps Script /exec URL):
+  // Connected Google Sheet:
   // https://docs.google.com/spreadsheets/d/1-sypfM_BjtJvTaTqIOH0hF3fJqsnIreUL4SlbbTePfQ/edit
   sheetId: '1-sypfM_BjtJvTaTqIOH0hF3fJqsnIreUL4SlbbTePfQ',
-  endpointUrl: '',
+  endpointUrl: 'https://script.google.com/macros/s/AKfycbzyC3oLLIycXJyzf83XzLQcprGK4IWrd5v3BxND_lCV8SPEeNnLpZLDqBzn3niLoAdRVA/exec',
   readOnlyUrl: '',
   pollIntervalMs: 30000
 };
