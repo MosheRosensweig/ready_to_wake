@@ -24,8 +24,8 @@
   <link rel="icon" type="image/svg+xml" href="./assets/admin-icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/admin-icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/admin-icon-180.png">
-  <link rel="stylesheet" href="./css/base.css?v=20">
-  <link rel="stylesheet" href="./css/admin.css?v=20">
+  <link rel="stylesheet" href="./css/base.css?v=21">
+  <link rel="stylesheet" href="./css/admin.css?v=21">
 </head>
 <body data-layout="collapsible" data-mode="simple">
   <header class="app-header">
@@ -75,6 +75,7 @@
       <button class="tab-btn" type="button" data-tab="red"><span class="swatch-dot" id="tab-dot-red"></span>Red</button>
       <button class="tab-btn" type="button" data-tab="yellow"><span class="swatch-dot" id="tab-dot-yellow"></span>Yellow</button>
       <button class="tab-btn" type="button" data-tab="green"><span class="swatch-dot" id="tab-dot-green"></span>Green</button>
+      <button class="tab-btn" type="button" data-tab="black"><span class="swatch-dot" id="tab-dot-black"></span>Black</button>
       <button class="tab-btn" type="button" data-tab="sync" id="tab-btn-sync">Links</button>
     </nav>
 
@@ -122,13 +123,6 @@
         </div>
 
         <div class="preview-grid" id="preview-grid"></div>
-        <button type="button" class="standby-preview-bar is-hidden" id="standby-preview-chip" aria-label="Edit outside-cycle settings">
-          <span class="standby-preview-screen" id="standby-preview-screen"></span>
-          <span class="standby-preview-copy">
-            <span class="standby-preview-title">Outside Cycle</span>
-            <span class="preview-meta" id="standby-preview-text">Pitch black · Clock 75% · glow</span>
-          </span>
-        </button>
       </div>
     </section>
 
@@ -169,26 +163,6 @@
         </div>
 
         <div class="duration-grid advanced-only" id="duration-grid"></div>
-
-        <!-- Outside Wake Cycle (Standby) Background -->
-        <div class="subsection standby-section">
-          <p class="subsection-title">Rest of the Day (Outside Cycle)</p>
-          <p class="help-text" id="standby-desc">Choose what the screen shows outside your Red → Yellow → Green wake-up window.</p>
-          <div class="segmented segmented-2" role="group" aria-label="Outside wake cycle mode">
-            <button class="segmented-btn" type="button" id="btn-standby-last">Stay on Green</button>
-            <button class="segmented-btn is-active" type="button" id="btn-standby-color">Black / Custom</button>
-          </div>
-          <div class="standby-color-controls advanced-only" id="standby-color-controls">
-            <div class="color-control">
-              <label class="color-picker-wrap" id="standby-picker-wrap" aria-label="Standby background color picker">
-                <input type="color" class="color-picker-input" id="input-standby-picker" value="#000000">
-              </label>
-              <input type="text" class="input hex-input" id="input-standby-hex" maxlength="7" value="#000000" spellcheck="false" aria-label="Standby background HEX code">
-            </div>
-            <div class="preset-row" id="standby-presets"></div>
-          </div>
-          <div class="standby-clock-mount" id="standby-clock-mount"></div>
-        </div>
       </div>
     </section>
 
@@ -303,11 +277,11 @@
     </div>
   </div>
 
-  <script src="./js/config-source.js?v=20"></script>
-  <script src="./js/schema.js?v=20"></script>
-  <script src="./js/schedule.js?v=20"></script>
-  <script src="./js/sync.js?v=20"></script>
-  <script src="./js/clock-view.js?v=20"></script>
-  <script src="./js/admin.js?v=20"></script>
+  <script src="./js/config-source.js?v=21"></script>
+  <script src="./js/schema.js?v=21"></script>
+  <script src="./js/schedule.js?v=21"></script>
+  <script src="./js/sync.js?v=21"></script>
+  <script src="./js/clock-view.js?v=21"></script>
+  <script src="./js/admin.js?v=21"></script>
 </body>
 </html>

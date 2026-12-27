@@ -28,21 +28,11 @@
     tabDots: {
       red: document.getElementById('tab-dot-red'),
       yellow: document.getElementById('tab-dot-yellow'),
-      green: document.getElementById('tab-dot-green')
+      green: document.getElementById('tab-dot-green'),
+      black: document.getElementById('tab-dot-black')
     },
     phasesGridWrap: document.getElementById('phases-grid'),
     summaryPreview: document.getElementById('summary-preview'),
-    standbyPreviewChip: document.getElementById('standby-preview-chip'),
-    standbyPreviewScreen: document.getElementById('standby-preview-screen'),
-    standbyPreviewText: document.getElementById('standby-preview-text'),
-    standbyClockMount: document.getElementById('standby-clock-mount'),
-    btnStandbyLast: document.getElementById('btn-standby-last'),
-    btnStandbyColor: document.getElementById('btn-standby-color'),
-    standbyColorControls: document.getElementById('standby-color-controls'),
-    standbyPickerWrap: document.getElementById('standby-picker-wrap'),
-    inputStandbyPicker: document.getElementById('input-standby-picker'),
-    inputStandbyHex: document.getElementById('input-standby-hex'),
-    standbyPresets: document.getElementById('standby-presets'),
 
     errorBanner: document.getElementById('error-banner'),
     errorBannerTitle: document.getElementById('error-banner-title'),
@@ -157,14 +147,14 @@
   const LAYOUT_STORAGE_KEY = 'rtw.admin.layout.v2';
   let currentLayout = 'collapsible';
   let activeTab = 'preview';
-  const collapsedSections = new Set(['schedule', 'red', 'yellow', 'green']);
+  const collapsedSections = new Set(['schedule', 'red', 'yellow', 'green', 'black']);
 
   function setActiveTab(tabId) {
     activeTab = tabId;
     dom.tabBtns.forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.tab === tabId);
     });
-    const isPhaseTab = Schema.PHASE_IDS.includes(tabId);
+    const isPhaseTab = Schema.PHASE_IDS.includes(tabId) || tabId === 'black';
     if (dom.phasesGridWrap) {
       dom.phasesGridWrap.classList.toggle('has-active-tab', isPhaseTab);
     }
@@ -229,31 +219,8 @@
     });
   }
 
-  let standbyPresetBtns = [];
-  let standbyClockRef = null;
-  const standbyPreviewClockEls = ClockView.createClockElements();
-  if (dom.standbyPreviewScreen) {
-    dom.standbyPreviewScreen.appendChild(standbyPreviewClockEls.wrapper);
-  }
-  if (dom.standbyPreviewChip) {
-    dom.standbyPreviewChip.addEventListener('click', () => {
-      if (currentLayout === 'tabs') {
-        setActiveTab('schedule');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      const schedSec = document.querySelector('[data-section="schedule"]');
-      if (schedSec) {
-        if (currentLayout === 'collapsible' && collapsedSections.has('schedule')) {
-          collapsedSections.delete('schedule');
-          schedSec.classList.remove('is-collapsed');
-          const head = schedSec.querySelector('.section-collapse-head');
-          if (head) head.setAttribute('aria-expanded', 'true');
-        }
-        schedSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    });
-  }
+  let blackPanelRef = null;
+  let blackPreviewRef = null;
 
   function ensureStandby() {
     if (!draftConfig.schedule.standby) {
@@ -626,36 +593,254 @@
     }
   }
 
-  function buildStandbyPresets() {
-    if (dom.standbyPresets) {
-      dom.standbyPresets.innerHTML = '';
-      standbyPresetBtns = Schema.DEFAULT_STANDBY.presets.map((hex) => {
-        const dot = document.createElement('button');
-        dot.type = 'button';
-        dot.className = 'preset-dot';
-        dot.style.backgroundColor = hex;
-        dot.title = hex;
-        dot.setAttribute('aria-label', `Set standby color to ${hex}`);
-        dot.addEventListener('click', () => {
-          ensureStandby().backgroundColor = hex;
-          dom.inputStandbyPicker.value = hex;
-          dom.inputStandbyHex.value = hex;
-          dom.inputStandbyHex.classList.remove('is-invalid');
-          onDraftChanged();
-        });
-        dom.standbyPresets.appendChild(dot);
-        return { hex, el: dot };
+  function buildBlackPanel() {
+    // 1. 4th Live Preview Card (Black)
+    const previewBtn = document.createElement('button');
+    previewBtn.type = 'button';
+    previewBtn.className = 'preview-item';
+    previewBtn.setAttribute('aria-label', 'Edit Black panel settings');
+
+    const screen = document.createElement('div');
+    screen.className = 'preview-screen';
+    const clockEls = ClockView.createClockElements();
+    screen.appendChild(clockEls.wrapper);
+
+    const caption = document.createElement('div');
+    caption.className = 'preview-caption';
+    const labelRow = document.createElement('div');
+    labelRow.className = 'preview-label-row';
+    const labelText = document.createElement('span');
+    labelText.textContent = 'Black';
+    const durText = document.createElement('span');
+    durText.className = 'preview-meta';
+    labelRow.appendChild(labelText);
+    labelRow.appendChild(durText);
+    const clockMeta = document.createElement('div');
+    clockMeta.className = 'preview-meta';
+    caption.appendChild(labelRow);
+    caption.appendChild(clockMeta);
+
+    previewBtn.appendChild(screen);
+    previewBtn.appendChild(caption);
+    previewBtn.addEventListener('click', () => {
+      if (currentLayout === 'tabs') {
+        setActiveTab('black');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const card = document.getElementById('phase-card-black');
+      if (card) {
+        if (currentLayout === 'collapsible' && collapsedSections.has('black')) {
+          collapsedSections.delete('black');
+          card.classList.remove('is-collapsed');
+          const head = card.querySelector('.section-collapse-head');
+          if (head) head.setAttribute('aria-expanded', 'true');
+        }
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+    dom.previewGrid.appendChild(previewBtn);
+    blackPreviewRef = { screen, clockEls, durText, clockMeta };
+
+    // 2. 4th Panel Card (Black / Outside Cycle)
+    const card = document.createElement('article');
+    card.className = 'card phase-card view-section';
+    card.id = 'phase-card-black';
+    card.dataset.section = 'black';
+
+    const accent = document.createElement('div');
+    accent.className = 'phase-card-accent';
+    card.appendChild(accent);
+
+    const head = document.createElement('div');
+    head.className = 'phase-card-head section-collapse-head';
+    head.setAttribute('role', 'button');
+    head.setAttribute('tabindex', '0');
+    head.setAttribute('aria-expanded', 'true');
+    const tGroup = document.createElement('div');
+    tGroup.className = 'phase-title-group';
+    const badge = document.createElement('span');
+    badge.className = 'phase-swatch-badge';
+    const tStack = document.createElement('div');
+    const title = document.createElement('h3');
+    title.className = 'phase-title';
+    title.textContent = 'Black Panel';
+    const meaning = document.createElement('p');
+    meaning.className = 'phase-meaning';
+    meaning.textContent = 'Outside wake-up cycle — rest of the day';
+    tStack.appendChild(title);
+    tStack.appendChild(meaning);
+    tGroup.appendChild(badge);
+    tGroup.appendChild(tStack);
+    const headRight = document.createElement('div');
+    headRight.className = 'phase-card-head-right';
+    const durPill = document.createElement('span');
+    durPill.className = 'pill pill-muted';
+    const chevron = document.createElement('span');
+    chevron.className = 'settings-chevron collapse-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.textContent = '▼';
+    headRight.appendChild(durPill);
+    headRight.appendChild(chevron);
+    head.appendChild(tGroup);
+    head.appendChild(headRight);
+    card.appendChild(head);
+    wireCollapseHeader(head, card, 'black');
+
+    const content = document.createElement('div');
+    content.className = 'section-content';
+
+    const inlinePreview = document.createElement('div');
+    inlinePreview.className = 'phase-inline-preview';
+    const inlineClockEls = ClockView.createClockElements();
+    inlinePreview.appendChild(inlineClockEls.wrapper);
+    content.appendChild(inlinePreview);
+
+    // Mode toggle (Black / Custom vs Stay on Green)
+    const modeSection = document.createElement('div');
+    modeSection.className = 'subsection';
+    const modeTitle = document.createElement('p');
+    modeTitle.className = 'subsection-title';
+    modeTitle.textContent = 'When Outside Cycle';
+    const modeGroup = document.createElement('div');
+    modeGroup.className = 'segmented segmented-2';
+    modeGroup.setAttribute('role', 'group');
+    modeGroup.setAttribute('aria-label', 'Black panel mode');
+    const btnBlackOn = document.createElement('button');
+    btnBlackOn.type = 'button';
+    btnBlackOn.className = 'segmented-btn';
+    btnBlackOn.textContent = 'Black / Custom';
+    const btnStayLast = document.createElement('button');
+    btnStayLast.type = 'button';
+    btnStayLast.className = 'segmented-btn';
+    btnStayLast.textContent = 'Stay on Green';
+    btnBlackOn.addEventListener('click', () => {
+      ensureStandby().mode = 'color';
+      onDraftChanged();
+    });
+    btnStayLast.addEventListener('click', () => {
+      ensureStandby().mode = 'last-phase';
+      onDraftChanged();
+    });
+    modeGroup.appendChild(btnBlackOn);
+    modeGroup.appendChild(btnStayLast);
+    modeSection.appendChild(modeTitle);
+    modeSection.appendChild(modeGroup);
+    content.appendChild(modeSection);
+
+    // Background + Clock controls (visible when Black / Custom is active)
+    const modeBody = document.createElement('div');
+    modeBody.className = 'black-mode-body';
+
+    const bgSection = document.createElement('div');
+    bgSection.className = 'subsection';
+    const bgTitle = document.createElement('p');
+    bgTitle.className = 'subsection-title';
+    bgTitle.textContent = 'Background Color';
+    const bgControl = document.createElement('div');
+    bgControl.className = 'color-control';
+    const bgPickerWrap = document.createElement('label');
+    bgPickerWrap.className = 'color-picker-wrap';
+    bgPickerWrap.setAttribute('aria-label', 'Black panel background color picker');
+    const bgPicker = document.createElement('input');
+    bgPicker.type = 'color';
+    bgPicker.className = 'color-picker-input';
+    bgPickerWrap.appendChild(bgPicker);
+    const bgHex = document.createElement('input');
+    bgHex.type = 'text';
+    bgHex.className = 'input hex-input advanced-only';
+    bgHex.maxLength = 7;
+    bgHex.spellcheck = false;
+    bgHex.setAttribute('aria-label', 'Black panel background HEX code');
+
+    const bgPresetsWrap = document.createElement('div');
+    bgPresetsWrap.className = 'preset-row';
+    const bgPresetBtns = Schema.DEFAULT_STANDBY.presets.map((hex) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'preset-dot';
+      dot.style.backgroundColor = hex;
+      dot.title = hex;
+      dot.setAttribute('aria-label', `Set Black panel background to ${hex}`);
+      dot.addEventListener('click', () => {
+        ensureStandby().backgroundColor = hex;
+        bgPicker.value = hex;
+        bgHex.value = hex;
+        bgHex.classList.remove('is-invalid');
+        onDraftChanged();
       });
-    }
-    if (dom.standbyClockMount && !standbyClockRef) {
-      standbyClockRef = buildClockControls(
-        'standby',
-        'Outside-cycle',
-        'Display glowing digital time outside the wake cycle',
-        () => ensureStandby().clock
-      );
-      dom.standbyClockMount.appendChild(standbyClockRef.fragment);
-    }
+      bgPresetsWrap.appendChild(dot);
+      return { hex, el: dot };
+    });
+
+    bgPicker.addEventListener('input', () => {
+      const norm = Schema.normalizeHex(bgPicker.value);
+      if (norm) {
+        ensureStandby().backgroundColor = norm;
+        bgHex.value = norm;
+        bgHex.classList.remove('is-invalid');
+        onDraftChanged();
+      }
+    });
+    bgHex.addEventListener('input', () => {
+      const norm = Schema.normalizeHex(bgHex.value);
+      if (norm) {
+        ensureStandby().backgroundColor = norm;
+        bgPicker.value = norm;
+        bgHex.classList.remove('is-invalid');
+        onDraftChanged();
+      } else {
+        bgHex.classList.add('is-invalid');
+      }
+    });
+    bgHex.addEventListener('blur', () => {
+      const norm = Schema.normalizeHex(bgHex.value);
+      bgHex.value = norm || ensureStandby().backgroundColor;
+      bgHex.classList.remove('is-invalid');
+    });
+
+    bgControl.appendChild(bgPickerWrap);
+    bgControl.appendChild(bgHex);
+    bgControl.appendChild(bgPresetsWrap);
+    bgSection.appendChild(bgTitle);
+    bgSection.appendChild(bgControl);
+    modeBody.appendChild(bgSection);
+
+    const clockSection = document.createElement('div');
+    clockSection.className = 'subsection';
+    const clockTitle = document.createElement('p');
+    clockTitle.className = 'subsection-title';
+    clockTitle.textContent = 'Clock Display';
+    const clockRef = buildClockControls(
+      'black',
+      'Black panel',
+      'Display glowing digital time outside the wake cycle',
+      () => ensureStandby().clock
+    );
+    clockSection.appendChild(clockTitle);
+    clockSection.appendChild(clockRef.fragment);
+    modeBody.appendChild(clockSection);
+
+    content.appendChild(modeBody);
+    card.appendChild(content);
+    dom.phasesGrid.appendChild(card);
+
+    blackPanelRef = {
+      card,
+      accent,
+      badge,
+      durPill,
+      inlinePreview,
+      inlineClockEls,
+      btnBlackOn,
+      btnStayLast,
+      modeBody,
+      bgPickerWrap,
+      bgPicker,
+      bgHex,
+      bgPresetBtns,
+      clockRef
+    };
   }
 
   function populateTimezones(selectedTz) {
@@ -1342,6 +1527,8 @@
         contrastHint
       };
     }
+
+    buildBlackPanel();
   }
 
   function adjustDuration(phaseId, delta) {
@@ -1363,11 +1550,11 @@
     populateTimezones(draftConfig.timezone);
 
     const standby = ensureStandby();
-    dom.inputStandbyPicker.value = standby.backgroundColor;
-    dom.inputStandbyHex.value = standby.backgroundColor;
-    dom.inputStandbyHex.classList.remove('is-invalid');
-    if (standbyClockRef) {
-      syncClockControls(standbyClockRef, standby.clock);
+    if (blackPanelRef) {
+      blackPanelRef.bgPicker.value = standby.backgroundColor;
+      blackPanelRef.bgHex.value = standby.backgroundColor;
+      blackPanelRef.bgHex.classList.remove('is-invalid');
+      syncClockControls(blackPanelRef.clockRef, standby.clock);
     }
 
     for (const id of Schema.PHASE_IDS) {
@@ -1498,34 +1685,52 @@
       dom.timelineNote.textContent = `This cycle spans a full 24 hours, restarting immediately at ${timeline.nextStartLabel}.`;
     }
 
-    // Update Standby controls & Live Preview bar
+    // Update 4th Black Panel & preview summary
     const isStandbyColor = standby.mode === 'color';
-    dom.btnStandbyLast.textContent = `Stay on ${lastPhase.label}`;
-    dom.btnStandbyLast.classList.toggle('is-active', !isStandbyColor);
-    dom.btnStandbyColor.classList.toggle('is-active', isStandbyColor);
-    dom.standbyColorControls.classList.toggle('is-hidden', !isStandbyColor);
-    if (dom.standbyClockMount) {
-      dom.standbyClockMount.classList.toggle('is-hidden', !isStandbyColor);
-    }
-    dom.standbyPickerWrap.style.backgroundColor = standby.backgroundColor;
-    standbyPresetBtns.forEach(({ hex, el }) => {
-      el.classList.toggle('is-active', hex.toUpperCase() === standby.backgroundColor.toUpperCase());
-    });
-    if (standbyClockRef) {
-      refreshClockControlsVisual(standbyClockRef, sbClock, standby.backgroundColor);
-    }
-    dom.standbyPreviewChip.classList.toggle('is-hidden', !isStandbyColor);
-    if (dom.standbyPreviewScreen) {
-      dom.standbyPreviewScreen.style.backgroundColor = standby.backgroundColor;
-      standbyPreviewClockEls.wrapper.classList.toggle('has-seconds', Boolean(sbClock.enabled && sbClock.showSeconds));
-      ClockView.applyClockState(standbyPreviewClockEls, sbClock, nowMs, tz);
-    }
-    const previewBgName = standby.backgroundColor.toUpperCase() === '#000000'
-      ? 'Pitch black'
-      : standby.backgroundColor;
-    dom.standbyPreviewText.textContent = `${previewBgName} · ${sbClock.enabled ? `Clock ${buildClockSummary(sbClock)}` : 'No clock'}`;
+    const remainingMins = Math.max(0, Schema.MAX_CYCLE_MINUTES - total);
     if (dom.summaryPreview) {
-      dom.summaryPreview.textContent = isStandbyColor ? '3 phases + outside' : '3 phases';
+      dom.summaryPreview.textContent = '4 panels';
+    }
+    if (blackPreviewRef) {
+      const previewBg = isStandbyColor ? standby.backgroundColor : lastPhase.backgroundColor;
+      const previewClock = isStandbyColor ? sbClock : lastPhase.clock;
+      blackPreviewRef.screen.style.backgroundColor = previewBg;
+      blackPreviewRef.clockEls.wrapper.classList.toggle('has-seconds', Boolean(previewClock.enabled && previewClock.showSeconds));
+      ClockView.applyClockState(blackPreviewRef.clockEls, previewClock, nowMs, tz);
+      blackPreviewRef.durText.textContent = remainingMins > 0 ? Schedule.formatDuration(remainingMins) : 'Off';
+      if (!isStandbyColor) {
+        blackPreviewRef.clockMeta.textContent = `Stays ${lastPhase.label}`;
+      } else if (sbClock.enabled) {
+        const metaBits = [`${Math.round(sbClock.opacity * 100)}%`];
+        if (sbClock.showSeconds) metaBits.push('sec');
+        if (sbClock.glow && sbClock.glow !== 'none') metaBits.push('glow');
+        blackPreviewRef.clockMeta.textContent = `Clock ${metaBits.join(' · ')}`;
+      } else {
+        blackPreviewRef.clockMeta.textContent = 'No clock';
+      }
+    }
+    if (blackPanelRef) {
+      const panelColor = isStandbyColor ? standby.backgroundColor : lastPhase.backgroundColor;
+      blackPanelRef.card.classList.toggle('is-standby-off', !isStandbyColor);
+      blackPanelRef.accent.style.backgroundColor = panelColor;
+      blackPanelRef.badge.style.backgroundColor = panelColor;
+      if (dom.tabDots.black) dom.tabDots.black.style.backgroundColor = panelColor;
+      blackPanelRef.btnBlackOn.classList.toggle('is-active', isStandbyColor);
+      blackPanelRef.btnStayLast.textContent = `Stay on ${lastPhase.label}`;
+      blackPanelRef.btnStayLast.classList.toggle('is-active', !isStandbyColor);
+      blackPanelRef.modeBody.classList.toggle('is-hidden', !isStandbyColor);
+      blackPanelRef.inlinePreview.style.backgroundColor = panelColor;
+      const inlineClk = isStandbyColor ? sbClock : lastPhase.clock;
+      blackPanelRef.inlineClockEls.wrapper.classList.toggle('has-seconds', Boolean(inlineClk.enabled && inlineClk.showSeconds));
+      ClockView.applyClockState(blackPanelRef.inlineClockEls, inlineClk, nowMs, tz);
+      blackPanelRef.durPill.textContent = isStandbyColor
+        ? `${remainingMins > 0 ? Schedule.formatDuration(remainingMins) : '0m'} · ${sbClock.enabled ? `Clock ${Math.round(sbClock.opacity * 100)}%` : 'No clock'}`
+        : `Off (${lastPhase.label})`;
+      blackPanelRef.bgPickerWrap.style.backgroundColor = standby.backgroundColor;
+      blackPanelRef.bgPresetBtns.forEach(({ hex, el }) => {
+        el.classList.toggle('is-active', hex.toUpperCase() === standby.backgroundColor.toUpperCase());
+      });
+      refreshClockControlsVisual(blackPanelRef.clockRef, sbClock, standby.backgroundColor);
     }
   }
 
@@ -1841,9 +2046,16 @@
     }
 
     const sb = ensureStandby();
-    if (sb.mode === 'color' && sb.clock && sb.clock.enabled) {
-      if (sb.clock.showSeconds) needsSeconds = true;
-      ClockView.applyClockState(standbyPreviewClockEls, sb.clock, nowMs, tz);
+    const lastPhaseObj = draftConfig.schedule.phases[Schema.PHASE_IDS[Schema.PHASE_IDS.length - 1]];
+    const blackClockObj = sb.mode === 'color' ? sb.clock : lastPhaseObj.clock;
+    if (blackClockObj && blackClockObj.enabled) {
+      if (blackClockObj.showSeconds) needsSeconds = true;
+      if (blackPreviewRef) {
+        ClockView.applyClockState(blackPreviewRef.clockEls, blackClockObj, nowMs, tz);
+      }
+      if (blackPanelRef) {
+        ClockView.applyClockState(blackPanelRef.inlineClockEls, blackClockObj, nowMs, tz);
+      }
     }
 
     if (demo.open && demo.activeIndex >= 0) {
@@ -2307,44 +2519,6 @@
     });
   }
 
-  dom.btnStandbyLast.addEventListener('click', () => {
-    ensureStandby().mode = 'last-phase';
-    onDraftChanged();
-  });
-  dom.btnStandbyColor.addEventListener('click', () => {
-    ensureStandby().mode = 'color';
-    onDraftChanged();
-  });
-  dom.inputStandbyPicker.addEventListener('input', () => {
-    const norm = Schema.normalizeHex(dom.inputStandbyPicker.value);
-    if (norm) {
-      ensureStandby().backgroundColor = norm;
-      dom.inputStandbyHex.value = norm;
-      dom.inputStandbyHex.classList.remove('is-invalid');
-      onDraftChanged();
-    }
-  });
-  dom.inputStandbyHex.addEventListener('input', () => {
-    const norm = Schema.normalizeHex(dom.inputStandbyHex.value);
-    if (norm) {
-      ensureStandby().backgroundColor = norm;
-      dom.inputStandbyPicker.value = norm;
-      dom.inputStandbyHex.classList.remove('is-invalid');
-      onDraftChanged();
-    } else {
-      dom.inputStandbyHex.classList.add('is-invalid');
-    }
-  });
-  dom.inputStandbyHex.addEventListener('blur', () => {
-    const norm = Schema.normalizeHex(dom.inputStandbyHex.value);
-    if (norm) {
-      dom.inputStandbyHex.value = norm;
-    } else {
-      dom.inputStandbyHex.value = ensureStandby().backgroundColor;
-    }
-    dom.inputStandbyHex.classList.remove('is-invalid');
-  });
-
   if (dom.btnResetDefaultsSimple) {
     dom.btnResetDefaultsSimple.addEventListener('click', () => {
       dom.btnResetDefaults.click();
@@ -2377,7 +2551,6 @@
 
   // Bootstrap
   registerServiceWorker();
-  buildStandbyPresets();
   buildDynamicSections();
   let savedLayout = 'collapsible';
   try {

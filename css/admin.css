@@ -669,11 +669,18 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
   color: var(--text-secondary);
 }
 
-/* Live previews */
+/* Live previews: 2x2 on mobile, 4-across on tablet/desktop */
 .preview-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+@media (min-width: 720px) {
+  .preview-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
 }
 
 .preview-item {
@@ -715,14 +722,24 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 }
 
 .preview-screen .rtw-clock {
-  --clock-base-size: clamp(0.85rem, 3.3vw, 1.95rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 2.6rem);
+  --clock-base-size: clamp(1.1rem, 4.4vw, 1.85rem);
+  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 2.35rem);
   transition: opacity 0.25s ease, color 0.25s ease, text-shadow 0.25s ease, background-color 0.25s ease, visibility 0s linear 0s;
 }
 
 .preview-screen .rtw-clock.has-seconds {
-  --clock-base-size: clamp(0.66rem, 2.55vw, 1.5rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 1.95rem);
+  --clock-base-size: clamp(0.85rem, 3.4vw, 1.4rem);
+  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 1.78rem);
+}
+
+@media (min-width: 720px) {
+  .preview-screen .rtw-clock {
+    --clock-base-size: clamp(1.05rem, 2.3vw, 1.85rem);
+  }
+
+  .preview-screen .rtw-clock.has-seconds {
+    --clock-base-size: clamp(0.82rem, 1.75vw, 1.4rem);
+  }
 }
 
 .preview-screen .rtw-clock.is-hidden {
@@ -1838,9 +1855,23 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
   }
 }
 
+.black-mode-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.black-mode-body.is-hidden {
+  display: none;
+}
+
+.phase-card.is-standby-off .phase-card-accent {
+  opacity: 0.35;
+}
+
 @media (min-width: 880px) {
   .phases-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
