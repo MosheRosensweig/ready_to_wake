@@ -20,6 +20,9 @@
     syncDisplayUrlLink: document.getElementById('sync-display-url-link'),
 
     layoutOptBtns: Array.from(document.querySelectorAll('[data-layout-opt]')),
+    modeOptBtns: Array.from(document.querySelectorAll('[data-mode-opt]')),
+    syncSummaryLabel: document.getElementById('sync-summary-label'),
+    btnResetDefaultsSimple: document.getElementById('btn-reset-defaults-simple'),
     tabBtns: Array.from(document.querySelectorAll('.tab-btn')),
     tabDots: {
       red: document.getElementById('tab-dot-red'),
@@ -124,6 +127,35 @@
     activeIndex: -1,
     stepFills: []
   };
+
+  // Experience Mode state (Simple default for non-technical parents / Advanced for power users)
+  const MODE_STORAGE_KEY = 'rtw.admin.mode.v1';
+  let currentMode = 'simple';
+
+  function applyExperienceMode(mode) {
+    const valid = mode === 'advanced' ? 'advanced' : 'simple';
+    currentMode = valid;
+    document.body.setAttribute('data-mode', valid);
+    dom.modeOptBtns.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.modeOpt === valid);
+    });
+    if (dom.syncSummaryLabel) {
+      dom.syncSummaryLabel.textContent = valid === 'advanced' ? 'Connection & Sync' : 'Links & Sharing';
+    }
+    // Simple mode always uses the clean scrollable view; Advanced honors the chosen layout picker.
+    if (valid === 'simple') {
+      document.body.setAttribute('data-layout', 'all');
+      document.querySelectorAll('.view-section.is-collapsed').forEach((sec) => {
+        sec.classList.remove('is-collapsed');
+      });
+    } else {
+      applyLayoutMode(currentLayout);
+    }
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, valid);
+    } catch (_) {}
+    refreshConnectionUi();
+  }
 
   // Layout mode state (All / Collapsible Cards / Tabs)
   const LAYOUT_STORAGE_KEY = 'rtw.admin.layout.v1';
@@ -452,13 +484,10 @@
 
       const bgHex = document.createElement('input');
       bgHex.type = 'text';
-      bgHex.className = 'input hex-input';
+      bgHex.className = 'input hex-input advanced-only';
       bgHex.maxLength = 7;
       bgHex.spellcheck = false;
       bgHex.setAttribute('aria-label', `${meta.label} background HEX code`);
-
-      bgControl.appendChild(bgPickerWrap);
-      bgControl.appendChild(bgHex);
 
       const bgPresetsWrap = document.createElement('div');
       bgPresetsWrap.className = 'preset-row';
@@ -512,9 +541,12 @@
         }
       });
 
+      bgControl.appendChild(bgPickerWrap);
+      bgControl.appendChild(bgHex);
+      bgControl.appendChild(bgPresetsWrap);
+
       bgSection.appendChild(bgTitle);
       bgSection.appendChild(bgControl);
-      bgSection.appendChild(bgPresetsWrap);
 
       // Phase Duration stepper right inside Basics (synced with Schedule card)
       const pDurRow = document.createElement('div');
@@ -1057,7 +1089,10 @@
       dom.timelineNote.textContent = `Total duration exceeds 24 hours (${total} min). Reduce one or more phases to fit inside a daily cycle.`;
     } else if (timeline.remainsInFinalPhaseUntilNextStart) {
       if (standby.mode === 'color') {
-        dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display switches to custom color ${standby.backgroundColor} (no clock) until the next ${timeline.nextStartLabel} cycle.`;
+        const bgDesc = standby.backgroundColor.toUpperCase() === '#000000'
+          ? 'pitch black'
+          : (currentMode === 'simple' ? 'your chosen dark color' : `custom color ${standby.backgroundColor}`);
+        dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display switches to ${bgDesc} (no clock) until the next ${timeline.nextStartLabel} cycle.`;
       } else {
         dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display stays on ${lastPhase.label} until the next ${timeline.nextStartLabel} cycle.`;
       }
@@ -1262,10 +1297,10 @@
     let pillText = 'Local Mode';
     let pillClass = 'pill pill-muted';
     if (syncTarget.mode === 'apps-script') {
-      pillText = 'Google Sheet';
+      pillText = currentMode === 'advanced' ? 'Google Sheet' : 'Synced';
       pillClass = 'pill pill-ok';
     } else if (syncTarget.mode === 'sheet-csv') {
-      pillText = 'Read-only Sheet';
+      pillText = currentMode === 'advanced' ? 'Read-only Sheet' : 'View only';
       pillClass = 'pill pill-warn';
     }
 
@@ -1884,6 +1919,19 @@
     dom.inputStandbyHex.classList.remove('is-invalid');
   });
 
+  if (dom.btnResetDefaultsSimple) {
+    dom.btnResetDefaultsSimple.addEventListener('click', () => {
+      dom.btnResetDefaults.click();
+    });
+  }
+
+  // Experience mode toggle (Simple vs Advanced)
+  dom.modeOptBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyExperienceMode(btn.dataset.modeOpt);
+    });
+  });
+
   // Layout picker & tabs
   dom.layoutOptBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1910,7 +1958,13 @@
     const stored = localStorage.getItem(LAYOUT_STORAGE_KEY);
     if (stored === 'all' || stored === 'collapsible' || stored === 'tabs') savedLayout = stored;
   } catch (_) {}
-  applyLayoutMode(savedLayout);
+  currentLayout = savedLayout;
+  let savedMode = 'simple';
+  try {
+    const storedMode = localStorage.getItem(MODE_STORAGE_KEY);
+    if (storedMode === 'simple' || storedMode === 'advanced') savedMode = storedMode;
+  } catch (_) {}
+  applyExperienceMode(savedMode);
   syncFormFromDraft();
   refreshConnectionUi();
   loadConfigFromSource(true).then(() => {

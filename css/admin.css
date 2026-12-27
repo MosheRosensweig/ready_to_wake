@@ -121,6 +121,43 @@ select {
   background: var(--surface-muted);
 }
 
+/* Experience Mode toolbar (Simple default vs Advanced) */
+.mode-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mode-switch {
+  min-width: 176px;
+}
+
+body[data-mode="simple"] .advanced-only {
+  display: none !important;
+}
+
+body[data-mode="advanced"] .simple-only {
+  display: none !important;
+}
+
+/* In Simple mode, keep the color picker row super friendly with presets right beside the swatch */
+body[data-mode="simple"] .color-control-simple-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sync-advanced-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
 /* View layout picker bar */
 .layout-bar {
   display: flex;
@@ -952,6 +989,7 @@ body[data-layout="tabs"] .phase-card .phase-inline-preview {
 .color-control {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 

@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/admin.css">
 </head>
-<body data-layout="all">
+<body data-layout="all" data-mode="simple">
   <header class="app-header">
     <div class="app-header-inner">
       <div class="brand">
@@ -52,13 +52,19 @@
   </header>
 
   <main class="admin-main">
-    <!-- View layout picker (All / Collapsible Cards / Tabs) -->
-    <div class="layout-bar">
-      <span class="layout-bar-label">View</span>
-      <div class="segmented segmented-3" role="group" aria-label="Admin layout view">
-        <button class="segmented-btn is-active" type="button" data-layout-opt="all">All</button>
-        <button class="segmented-btn" type="button" data-layout-opt="collapsible">Cards</button>
-        <button class="segmented-btn" type="button" data-layout-opt="tabs">Tabs</button>
+    <!-- Experience Mode Picker (Simple default for parents / Advanced for power users) -->
+    <div class="mode-toolbar">
+      <div class="segmented segmented-2 mode-switch" role="group" aria-label="Interface complexity">
+        <button class="segmented-btn is-active" type="button" data-mode-opt="simple">Simple</button>
+        <button class="segmented-btn" type="button" data-mode-opt="advanced">Advanced</button>
+      </div>
+      <div class="layout-bar advanced-only">
+        <span class="layout-bar-label">View</span>
+        <div class="segmented segmented-3" role="group" aria-label="Admin layout view">
+          <button class="segmented-btn is-active" type="button" data-layout-opt="all">All</button>
+          <button class="segmented-btn" type="button" data-layout-opt="collapsible">Cards</button>
+          <button class="segmented-btn" type="button" data-layout-opt="tabs">Tabs</button>
+        </div>
       </div>
     </div>
 
@@ -89,7 +95,7 @@
 
     <div class="banner banner-info is-hidden" id="local-mode-banner">
       <span class="banner-title">Running in Local Mode</span>
-      <span>Changes apply immediately to this browser only. To control a separate bedroom phone remotely, connect your Google Sheet in <strong>Connection &amp; Sync</strong> below.</span>
+      <span>Changes apply immediately to this browser only. To control a separate bedroom phone remotely, switch to <strong>Advanced → Connection &amp; Sync</strong> below.</span>
     </div>
 
     <!-- Live Visual Previews -->
@@ -144,7 +150,7 @@
             <input class="input" type="time" id="input-start-time" value="06:00" step="60" required>
           </div>
 
-          <div class="field">
+          <div class="field advanced-only">
             <label class="field-label" for="input-timezone">
               <span>Timezone</span>
               <span class="field-hint" id="timezone-now-echo"></span>
@@ -159,17 +165,17 @@
           <p class="timeline-note" id="timeline-note"></p>
         </div>
 
-        <div class="duration-grid" id="duration-grid"></div>
+        <div class="duration-grid advanced-only" id="duration-grid"></div>
 
         <!-- Outside Wake Cycle (Standby) Background -->
         <div class="subsection standby-section">
-          <p class="subsection-title">Between Wake-Up Cycles</p>
-          <p class="help-text" id="standby-desc">Choose what the display shows after the last phase ends and until the next start time.</p>
+          <p class="subsection-title">Rest of the Day (Outside Cycle)</p>
+          <p class="help-text" id="standby-desc">Choose what the screen shows outside your Red → Yellow → Green wake-up window.</p>
           <div class="segmented segmented-2" role="group" aria-label="Outside wake cycle mode">
             <button class="segmented-btn" type="button" id="btn-standby-last">Stay on Green</button>
-            <button class="segmented-btn is-active" type="button" id="btn-standby-color">Custom Color</button>
+            <button class="segmented-btn is-active" type="button" id="btn-standby-color">Black / Custom</button>
           </div>
-          <div class="standby-color-controls" id="standby-color-controls">
+          <div class="standby-color-controls advanced-only" id="standby-color-controls">
             <div class="color-control">
               <label class="color-picker-wrap" id="standby-picker-wrap" aria-label="Standby background color picker">
                 <input type="color" class="color-picker-input" id="input-standby-picker" value="#000000">
@@ -189,49 +195,48 @@
     <details class="card settings-details view-section" data-section="sync" id="sync-details">
       <summary class="settings-summary">
         <span class="settings-summary-title">
-          Connection &amp; Sync
+          <span id="sync-summary-label">Links &amp; Sharing</span>
           <span class="pill pill-muted" id="sync-card-pill">Local Mode</span>
         </span>
         <span class="settings-chevron" aria-hidden="true">▼</span>
       </summary>
       <div class="settings-body">
-        <p class="help-text">
-          Connect a Google Sheet via <code>google-apps-script/Code.gs</code> Web App URL (ends in <code>/exec</code>) for anonymous remote read/write. You can also paste a published Google Sheet CSV URL for read-only syncing.
-        </p>
+        <div class="advanced-only sync-advanced-fields">
+          <p class="help-text">
+            Connect a Google Sheet via <code>google-apps-script/Code.gs</code> Web App URL (ends in <code>/exec</code>) for anonymous remote read/write. You can also paste a published Google Sheet CSV URL for read-only syncing.
+          </p>
 
-        <div class="field">
-          <label class="field-label" for="input-endpoint-url">
-            <span>Sync Endpoint URL</span>
-            <span class="field-hint">Apps Script /exec or CSV URL</span>
-          </label>
-          <input class="input" type="url" id="input-endpoint-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
+          <div class="field">
+            <label class="field-label" for="input-endpoint-url">
+              <span>Sync Endpoint URL</span>
+              <span class="field-hint">Apps Script /exec or CSV URL</span>
+            </label>
+            <input class="input" type="url" id="input-endpoint-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="input-readonly-url">
+              <span>Optional Separate Read URL</span>
+              <span class="field-hint">Published Sheet CSV (advanced)</span>
+            </label>
+            <input class="input" type="url" id="input-readonly-url" placeholder="Leave blank to use the endpoint above" autocomplete="off" spellcheck="false">
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-primary btn-sm" type="button" id="btn-save-sync">Save Connection</button>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-test-sync">Test Connection</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-reset-sync">Use Repo Default</button>
+          </div>
+
+          <div class="action-row" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-copy-display-url">Copy Display Link</button>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-reload-remote">Reload from Sheet</button>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-export-csv">Export CSV</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-reset-defaults">Reset Defaults</button>
+          </div>
         </div>
 
-        <div class="field">
-          <label class="field-label" for="input-readonly-url">
-            <span>Optional Separate Read URL</span>
-            <span class="field-hint">Published Sheet CSV (advanced)</span>
-          </label>
-          <input class="input" type="url" id="input-readonly-url" placeholder="Leave blank to use the endpoint above" autocomplete="off" spellcheck="false">
-        </div>
-
-        <div class="inline-feedback is-hidden" id="sync-feedback" role="status"></div>
-
-        <div class="action-row">
-          <button class="btn btn-primary btn-sm" type="button" id="btn-save-sync">Save Connection</button>
-          <button class="btn btn-secondary btn-sm" type="button" id="btn-test-sync">Test Connection</button>
-          <button class="btn btn-ghost btn-sm" type="button" id="btn-reset-sync">Use Repo Default</button>
-        </div>
-
-        <div class="action-row" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
-          <button class="btn btn-secondary btn-sm" type="button" id="btn-copy-display-url">Copy Display Link</button>
-          <button class="btn btn-secondary btn-sm" type="button" id="btn-reload-remote">Reload from Sheet</button>
-          <button class="btn btn-secondary btn-sm" type="button" id="btn-export-csv">Export CSV</button>
-          <button class="btn btn-ghost btn-sm" type="button" id="btn-reset-defaults">Reset Defaults</button>
-        </div>
-
-        <p class="help-text" id="sync-meta-info"></p>
-        <div class="shortcuts-box" style="padding-top: 10px; border-top: 1px solid var(--border-subtle);">
+        <div class="shortcuts-box">
           <p class="field-label" style="margin: 0 0 6px;">Short Links</p>
           <div class="shortcut-row">
             <span class="shortcut-label">Display</span>
@@ -244,12 +249,17 @@
             <button class="btn btn-secondary btn-sm btn-copy-shortcut" type="button" data-copy-url="https://tinyurl.com/moshe-wake-admin" data-copy-label="Admin short link">Copy</button>
           </div>
         </div>
-        <p class="help-text" id="display-link-row">
+        <div class="inline-feedback is-hidden" id="sync-feedback" role="status"></div>
+        <div class="simple-only action-row">
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-reset-defaults-simple">Reset to Defaults</button>
+        </div>
+        <p class="help-text advanced-only" id="display-link-row">
           <strong>Direct Display URL:</strong> <a id="sync-display-url-link" href="./index.html" target="_blank" rel="noopener" style="color: var(--accent); word-break: break-all;"></a>
         </p>
         <p class="help-text" id="pwa-install-hint">
           <strong>Install as apps:</strong> Open <code>admin.html</code> on the parent phone (installs as <strong>Wake Admin</strong>) and <code>index.html</code> on the bedroom phone (installs as <strong>Ready to Wake</strong>). Use Chrome’s <strong>⋮ → Install app / Add to Home screen</strong> or Safari’s <strong>Share → Add to Home Screen</strong>.
         </p>
+        <p class="help-text advanced-only" id="sync-meta-info"></p>
       </div>
     </details>
   </main>
