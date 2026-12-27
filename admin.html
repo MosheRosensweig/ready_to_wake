@@ -166,15 +166,15 @@
           <p class="subsection-title">Between Wake-Up Cycles</p>
           <p class="help-text" id="standby-desc">Choose what the display shows after the last phase ends and until the next start time.</p>
           <div class="segmented segmented-2" role="group" aria-label="Outside wake cycle mode">
-            <button class="segmented-btn is-active" type="button" id="btn-standby-last">Stay on Green</button>
-            <button class="segmented-btn" type="button" id="btn-standby-color">Custom Color</button>
+            <button class="segmented-btn" type="button" id="btn-standby-last">Stay on Green</button>
+            <button class="segmented-btn is-active" type="button" id="btn-standby-color">Custom Color</button>
           </div>
-          <div class="standby-color-controls is-hidden" id="standby-color-controls">
+          <div class="standby-color-controls" id="standby-color-controls">
             <div class="color-control">
               <label class="color-picker-wrap" id="standby-picker-wrap" aria-label="Standby background color picker">
-                <input type="color" class="color-picker-input" id="input-standby-picker" value="#0A0E17">
+                <input type="color" class="color-picker-input" id="input-standby-picker" value="#000000">
               </label>
-              <input type="text" class="input hex-input" id="input-standby-hex" maxlength="7" value="#0A0E17" spellcheck="false" aria-label="Standby background HEX code">
+              <input type="text" class="input hex-input" id="input-standby-hex" maxlength="7" value="#000000" spellcheck="false" aria-label="Standby background HEX code">
             </div>
             <div class="preset-row" id="standby-presets"></div>
           </div>

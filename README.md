@@ -146,8 +146,8 @@ The `Config` sheet uses an extensible `key | value | type | description | update
 | `timezone` | `America/New_York` | string | IANA timezone |
 | `schedule.id` | `default` | string | Active schedule identifier |
 | `schedule.startTime` | `06:00` | string | Daily cycle start time (24h `HH:MM`) |
-| `schedule.standby.mode` | `last-phase` | string | `last-phase` (stay on Green) or `color` (custom standby color) |
-| `schedule.standby.backgroundColor` | `#0A0E17` | string | Solid HEX color shown between wake cycles when `mode=color` |
+| `schedule.standby.mode` | `color` | string | `color` (pitch black/custom color) or `last-phase` (stay on Green) |
+| `schedule.standby.backgroundColor` | `#000000` | string | Solid HEX color shown between wake cycles when `mode=color` |
 | `phase.red.durationMinutes` | `30` | number | Red duration (`1`–`1440` min; total `≤ 1440`) |
 | `phase.red.backgroundColor` | `#D93636` | string | Red HEX background |
 | `phase.red.clock.enabled` | `false` | boolean | Show clock during Red |

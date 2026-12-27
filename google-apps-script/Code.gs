@@ -33,7 +33,8 @@ var CLOCK_FONTS = ['rounded', 'clean', 'mono', 'serif', 'condensed'];
 var CLOCK_STYLES = ['solid', 'light', 'bold', 'outline', 'pill'];
 var CLOCK_GLOWS = ['none', 'soft', 'medium', 'strong'];
 var STANDBY_MODES = ['last-phase', 'color'];
-var DEFAULT_STANDBY_BG = '#0A0E17';
+var DEFAULT_STANDBY_MODE = 'color';
+var DEFAULT_STANDBY_BG = '#000000';
 var PHASE_META = {
   red: { label: 'Red', order: 1, durationMinutes: 30, backgroundColor: '#D93636', clockEnabled: false, clockColor: '#FFFFFF', clockOpacity: 0.8, showSeconds: false },
   yellow: { label: 'Yellow', order: 2, durationMinutes: 30, backgroundColor: '#F4D34F', clockEnabled: true, clockColor: '#FFFFFF', clockOpacity: 0.8, showSeconds: false },
@@ -194,7 +195,7 @@ function createDefaultState_() {
       id: 'default',
       startTime: '06:00',
       standby: {
-        mode: 'last-phase',
+        mode: DEFAULT_STANDBY_MODE,
         backgroundColor: DEFAULT_STANDBY_BG
       },
       phases: phases
@@ -228,7 +229,7 @@ function readStateFromSheet_() {
       id: map['schedule.id'] || 'default',
       startTime: map['schedule.startTime'] || '06:00',
       standby: {
-        mode: map['schedule.standby.mode'] || 'last-phase',
+        mode: map['schedule.standby.mode'] || DEFAULT_STANDBY_MODE,
         backgroundColor: map['schedule.standby.backgroundColor'] || DEFAULT_STANDBY_BG
       },
       phases: {}
@@ -287,7 +288,7 @@ function writeStateToSheet_(state) {
   var sheet = getOrCreateSheet_();
   var ts = state.updatedAt || new Date().toISOString();
 
-  var standby = state.schedule.standby || { mode: 'last-phase', backgroundColor: DEFAULT_STANDBY_BG };
+  var standby = state.schedule.standby || { mode: DEFAULT_STANDBY_MODE, backgroundColor: DEFAULT_STANDBY_BG };
   var rows = [
     ['key', 'value', 'type', 'description', 'updated_at'],
     ['version', String(state.version), 'number', 'Schema version', ts],
@@ -296,7 +297,7 @@ function writeStateToSheet_(state) {
     ['timezone', sanitizeSheetText_(state.timezone), 'string', 'IANA timezone for schedule evaluation', ts],
     ['schedule.id', sanitizeSheetText_(state.schedule.id || 'default'), 'string', 'Active schedule identifier', ts],
     ['schedule.startTime', sanitizeSheetText_(state.schedule.startTime), 'string', 'Daily cycle start time (24h HH:MM)', ts],
-    ['schedule.standby.mode', sanitizeSheetText_(standby.mode || 'last-phase'), 'string', 'Outside-cycle mode (last-phase or color)', ts],
+    ['schedule.standby.mode', sanitizeSheetText_(standby.mode || DEFAULT_STANDBY_MODE), 'string', 'Outside-cycle mode (last-phase or color)', ts],
     ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY_BG, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts]
   ];
 
@@ -418,7 +419,7 @@ function validateConfig_(raw) {
   var standbyRaw = sched.standby && typeof sched.standby === 'object' ? sched.standby : {};
   var standbyMode = standbyRaw.mode !== undefined && standbyRaw.mode !== null && String(standbyRaw.mode).trim() !== ''
     ? String(standbyRaw.mode).trim().toLowerCase()
-    : 'last-phase';
+    : DEFAULT_STANDBY_MODE;
   if (STANDBY_MODES.indexOf(standbyMode) === -1) {
     errors.push('standby.mode must be last-phase or color.');
   }

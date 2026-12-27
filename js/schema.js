@@ -58,8 +58,8 @@
 
   const STANDBY_MODES = ['last-phase', 'color'];
   const DEFAULT_STANDBY = {
-    mode: 'last-phase',
-    backgroundColor: '#0A0E17',
+    mode: 'color',
+    backgroundColor: '#000000',
     presets: ['#000000', '#0A0E17', '#0F172A', '#1E1B4B', '#1C1917']
   };
 

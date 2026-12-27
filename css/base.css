@@ -4,7 +4,7 @@
   --font-clock: ui-rounded, "SF Pro Rounded", "Avenir Next Rounded", -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* Default fallback background before JS resolves phase */
-  --display-bg-initial: #0F172A;
+  --display-bg-initial: #000000;
 
   /* Admin palette (Light mode) */
   color-scheme: light;
