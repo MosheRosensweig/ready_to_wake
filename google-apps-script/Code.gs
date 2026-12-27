@@ -35,6 +35,16 @@ var CLOCK_GLOWS = ['none', 'soft', 'medium', 'strong'];
 var STANDBY_MODES = ['last-phase', 'color'];
 var DEFAULT_STANDBY_MODE = 'color';
 var DEFAULT_STANDBY_BG = '#000000';
+var DEFAULT_STANDBY_CLOCK = {
+  enabled: true,
+  color: '#FFFFFF',
+  opacity: 0.75,
+  showSeconds: false,
+  font: 'rounded',
+  scale: 1,
+  style: 'solid',
+  glow: 'medium'
+};
 var PHASE_META = {
   red: { label: 'Red', order: 1, durationMinutes: 30, backgroundColor: '#D93636', clockEnabled: false, clockColor: '#FFFFFF', clockOpacity: 0.8, showSeconds: false },
   yellow: { label: 'Yellow', order: 2, durationMinutes: 30, backgroundColor: '#F4D34F', clockEnabled: true, clockColor: '#FFFFFF', clockOpacity: 0.8, showSeconds: false },
@@ -196,7 +206,17 @@ function createDefaultState_() {
       startTime: '06:00',
       standby: {
         mode: DEFAULT_STANDBY_MODE,
-        backgroundColor: DEFAULT_STANDBY_BG
+        backgroundColor: DEFAULT_STANDBY_BG,
+        clock: {
+          enabled: DEFAULT_STANDBY_CLOCK.enabled,
+          color: DEFAULT_STANDBY_CLOCK.color,
+          opacity: DEFAULT_STANDBY_CLOCK.opacity,
+          showSeconds: DEFAULT_STANDBY_CLOCK.showSeconds,
+          font: DEFAULT_STANDBY_CLOCK.font,
+          scale: DEFAULT_STANDBY_CLOCK.scale,
+          style: DEFAULT_STANDBY_CLOCK.style,
+          glow: DEFAULT_STANDBY_CLOCK.glow
+        }
       },
       phases: phases
     }
@@ -230,7 +250,17 @@ function readStateFromSheet_() {
       startTime: map['schedule.startTime'] || '06:00',
       standby: {
         mode: map['schedule.standby.mode'] || DEFAULT_STANDBY_MODE,
-        backgroundColor: map['schedule.standby.backgroundColor'] || DEFAULT_STANDBY_BG
+        backgroundColor: map['schedule.standby.backgroundColor'] || DEFAULT_STANDBY_BG,
+        clock: {
+          enabled: map['schedule.standby.clock.enabled'] !== undefined ? map['schedule.standby.clock.enabled'] : DEFAULT_STANDBY_CLOCK.enabled,
+          color: map['schedule.standby.clock.color'] || DEFAULT_STANDBY_CLOCK.color,
+          opacity: map['schedule.standby.clock.opacity'] !== undefined ? map['schedule.standby.clock.opacity'] : DEFAULT_STANDBY_CLOCK.opacity,
+          showSeconds: map['schedule.standby.clock.showSeconds'] !== undefined ? map['schedule.standby.clock.showSeconds'] : DEFAULT_STANDBY_CLOCK.showSeconds,
+          font: map['schedule.standby.clock.font'] || DEFAULT_STANDBY_CLOCK.font,
+          scale: map['schedule.standby.clock.scale'] !== undefined ? map['schedule.standby.clock.scale'] : DEFAULT_STANDBY_CLOCK.scale,
+          style: map['schedule.standby.clock.style'] || DEFAULT_STANDBY_CLOCK.style,
+          glow: map['schedule.standby.clock.glow'] || DEFAULT_STANDBY_CLOCK.glow
+        }
       },
       phases: {}
     }
@@ -288,7 +318,8 @@ function writeStateToSheet_(state) {
   var sheet = getOrCreateSheet_();
   var ts = state.updatedAt || new Date().toISOString();
 
-  var standby = state.schedule.standby || { mode: DEFAULT_STANDBY_MODE, backgroundColor: DEFAULT_STANDBY_BG };
+  var standby = state.schedule.standby || { mode: DEFAULT_STANDBY_MODE, backgroundColor: DEFAULT_STANDBY_BG, clock: DEFAULT_STANDBY_CLOCK };
+  var sbClock = standby.clock || DEFAULT_STANDBY_CLOCK;
   var rows = [
     ['key', 'value', 'type', 'description', 'updated_at'],
     ['version', String(state.version), 'number', 'Schema version', ts],
@@ -298,7 +329,15 @@ function writeStateToSheet_(state) {
     ['schedule.id', sanitizeSheetText_(state.schedule.id || 'default'), 'string', 'Active schedule identifier', ts],
     ['schedule.startTime', sanitizeSheetText_(state.schedule.startTime), 'string', 'Daily cycle start time (24h HH:MM)', ts],
     ['schedule.standby.mode', sanitizeSheetText_(standby.mode || DEFAULT_STANDBY_MODE), 'string', 'Outside-cycle mode (last-phase or color)', ts],
-    ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY_BG, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts]
+    ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY_BG, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts],
+    ['schedule.standby.clock.enabled', String(Boolean(sbClock.enabled)), 'boolean', 'Show clock outside wake cycle', ts],
+    ['schedule.standby.clock.color', sbClock.color || DEFAULT_STANDBY_CLOCK.color, 'string', 'Outside-cycle clock HEX color', ts],
+    ['schedule.standby.clock.opacity', String(Math.round((Number(sbClock.opacity) || DEFAULT_STANDBY_CLOCK.opacity) * 100) / 100), 'number', 'Outside-cycle clock opacity (0.1 to 1.0)', ts],
+    ['schedule.standby.clock.showSeconds', String(Boolean(sbClock.showSeconds)), 'boolean', 'Show seconds outside wake cycle', ts],
+    ['schedule.standby.clock.font', sanitizeSheetText_(sbClock.font || DEFAULT_STANDBY_CLOCK.font), 'string', 'Outside-cycle clock font', ts],
+    ['schedule.standby.clock.scale', String(Math.round((Number(sbClock.scale) || DEFAULT_STANDBY_CLOCK.scale) * 100) / 100), 'number', 'Outside-cycle clock size multiplier', ts],
+    ['schedule.standby.clock.style', sanitizeSheetText_(sbClock.style || DEFAULT_STANDBY_CLOCK.style), 'string', 'Outside-cycle clock style', ts],
+    ['schedule.standby.clock.glow', sanitizeSheetText_(sbClock.glow || DEFAULT_STANDBY_CLOCK.glow), 'string', 'Outside-cycle clock glow', ts]
   ];
 
   for (var i = 0; i < PHASE_IDS.length; i++) {
@@ -391,6 +430,76 @@ function isValidTz_(tz) {
   }
 }
 
+function validateClock_(clockRaw, defaults, label, errors, requireObject) {
+  if (!clockRaw || typeof clockRaw !== 'object') {
+    if (requireObject) {
+      errors.push('Missing clock settings for ' + label + '.');
+      return null;
+    }
+    return {
+      enabled: defaults.enabled,
+      color: defaults.color,
+      opacity: defaults.opacity,
+      showSeconds: defaults.showSeconds,
+      font: defaults.font,
+      scale: defaults.scale,
+      style: defaults.style,
+      glow: defaults.glow
+    };
+  }
+  var enabled = clockRaw.enabled !== undefined ? parseBool_(clockRaw.enabled) : defaults.enabled;
+  if (enabled === null) errors.push(label + ' clock.enabled must be boolean.');
+
+  var colorIn = clockRaw.color !== undefined && clockRaw.color !== null && String(clockRaw.color).trim() !== ''
+    ? String(clockRaw.color)
+    : defaults.color;
+  var clockColor = normalizeHex_(colorIn);
+  if (!clockColor) errors.push(label + ' clock.color must be a valid HEX color.');
+
+  var opacity = clockRaw.opacity !== undefined && clockRaw.opacity !== null && String(clockRaw.opacity).trim() !== ''
+    ? Number(clockRaw.opacity)
+    : defaults.opacity;
+  if (!isFinite(opacity) || opacity < 0.1 || opacity > 1) {
+    errors.push(label + ' clock.opacity must be between 0.1 and 1.0.');
+  }
+
+  var showSeconds = clockRaw.showSeconds !== undefined ? parseBool_(clockRaw.showSeconds) : defaults.showSeconds;
+  if (showSeconds === null) errors.push(label + ' clock.showSeconds must be boolean.');
+
+  var font = clockRaw.font !== undefined && clockRaw.font !== null && String(clockRaw.font).trim() !== ''
+    ? String(clockRaw.font).trim().toLowerCase()
+    : defaults.font;
+  if (CLOCK_FONTS.indexOf(font) === -1) errors.push(label + ' clock.font is invalid.');
+
+  var scale = clockRaw.scale !== undefined && clockRaw.scale !== null && String(clockRaw.scale).trim() !== ''
+    ? Number(clockRaw.scale)
+    : defaults.scale;
+  if (!isFinite(scale) || scale < 0.5 || scale > 1.5) {
+    errors.push(label + ' clock.scale must be between 0.5 and 1.5.');
+  }
+
+  var style = clockRaw.style !== undefined && clockRaw.style !== null && String(clockRaw.style).trim() !== ''
+    ? String(clockRaw.style).trim().toLowerCase()
+    : defaults.style;
+  if (CLOCK_STYLES.indexOf(style) === -1) errors.push(label + ' clock.style is invalid.');
+
+  var glow = clockRaw.glow !== undefined && clockRaw.glow !== null && String(clockRaw.glow).trim() !== ''
+    ? String(clockRaw.glow).trim().toLowerCase()
+    : defaults.glow;
+  if (CLOCK_GLOWS.indexOf(glow) === -1) errors.push(label + ' clock.glow is invalid.');
+
+  return {
+    enabled: enabled,
+    color: clockColor,
+    opacity: Math.round(opacity * 100) / 100,
+    showSeconds: showSeconds,
+    font: font,
+    scale: Math.round(scale * 100) / 100,
+    style: style,
+    glow: glow
+  };
+}
+
 function validateConfig_(raw) {
   var errors = [];
   if (!raw || typeof raw !== 'object') {
@@ -431,6 +540,7 @@ function validateConfig_(raw) {
   if (!standbyBg) {
     errors.push('standby.backgroundColor must be a valid HEX color.');
   }
+  var standbyClock = validateClock_(standbyRaw.clock, DEFAULT_STANDBY_CLOCK, 'Standby', errors, false);
 
   var phases = {};
   var totalMinutes = 0;
@@ -454,41 +564,16 @@ function validateConfig_(raw) {
     var bg = normalizeHex_(pRaw.backgroundColor);
     if (!bg) errors.push(m.label + ' backgroundColor must be a valid HEX color.');
 
-    var clockEnabled = parseBool_(pRaw.clock.enabled);
-    if (clockEnabled === null) errors.push(m.label + ' clock.enabled must be boolean.');
-
-    var clockColor = normalizeHex_(pRaw.clock.color);
-    if (!clockColor) errors.push(m.label + ' clock.color must be a valid HEX color.');
-
-    var opacity = Number(pRaw.clock.opacity);
-    if (!isFinite(opacity) || opacity < 0.1 || opacity > 1) {
-      errors.push(m.label + ' clock.opacity must be between 0.1 and 1.0.');
+    var clockNormalized = validateClock_(
+      pRaw.clock,
+      { enabled: m.clockEnabled, color: m.clockColor, opacity: m.clockOpacity, showSeconds: m.showSeconds, font: 'rounded', scale: 1, style: 'solid', glow: 'none' },
+      m.label,
+      errors,
+      true
+    );
+    if (!clockNormalized) {
+      continue;
     }
-
-    var showSeconds = parseBool_(pRaw.clock.showSeconds);
-    if (showSeconds === null) errors.push(m.label + ' clock.showSeconds must be boolean.');
-
-    var font = pRaw.clock.font !== undefined && pRaw.clock.font !== null && String(pRaw.clock.font).trim() !== ''
-      ? String(pRaw.clock.font).trim().toLowerCase()
-      : 'rounded';
-    if (CLOCK_FONTS.indexOf(font) === -1) errors.push(m.label + ' clock.font is invalid.');
-
-    var scale = pRaw.clock.scale !== undefined && pRaw.clock.scale !== null && String(pRaw.clock.scale).trim() !== ''
-      ? Number(pRaw.clock.scale)
-      : 1;
-    if (!isFinite(scale) || scale < 0.5 || scale > 1.5) {
-      errors.push(m.label + ' clock.scale must be between 0.5 and 1.5.');
-    }
-
-    var style = pRaw.clock.style !== undefined && pRaw.clock.style !== null && String(pRaw.clock.style).trim() !== ''
-      ? String(pRaw.clock.style).trim().toLowerCase()
-      : 'solid';
-    if (CLOCK_STYLES.indexOf(style) === -1) errors.push(m.label + ' clock.style is invalid.');
-
-    var glow = pRaw.clock.glow !== undefined && pRaw.clock.glow !== null && String(pRaw.clock.glow).trim() !== ''
-      ? String(pRaw.clock.glow).trim().toLowerCase()
-      : 'none';
-    if (CLOCK_GLOWS.indexOf(glow) === -1) errors.push(m.label + ' clock.glow is invalid.');
 
     var orderNum = pRaw.order !== undefined ? Number(pRaw.order) : m.order;
     var order = isFinite(orderNum) && Math.floor(orderNum) === orderNum && orderNum >= 1 ? orderNum : m.order;
@@ -503,16 +588,7 @@ function validateConfig_(raw) {
       order: order,
       durationMinutes: dur,
       backgroundColor: bg,
-      clock: {
-        enabled: clockEnabled,
-        color: clockColor,
-        opacity: Math.round(opacity * 100) / 100,
-        showSeconds: showSeconds,
-        font: font,
-        scale: Math.round(scale * 100) / 100,
-        style: style,
-        glow: glow
-      }
+      clock: clockNormalized
     };
   }
 
@@ -540,7 +616,8 @@ function validateConfig_(raw) {
         startTime: startTime,
         standby: {
           mode: standbyMode,
-          backgroundColor: standbyBg
+          backgroundColor: standbyBg,
+          clock: standbyClock
         },
         phases: phases
       }

@@ -148,6 +148,7 @@ The `Config` sheet uses an extensible `key | value | type | description | update
 | `schedule.startTime` | `06:00` | string | Daily cycle start time (24h `HH:MM`) |
 | `schedule.standby.mode` | `color` | string | `color` (pitch black/custom color) or `last-phase` (stay on Green) |
 | `schedule.standby.backgroundColor` | `#000000` | string | Solid HEX color shown between wake cycles when `mode=color` |
+| `schedule.standby.clock.*` | `enabled=true`, `glow=medium`, `opacity=0.75` | mixed | Same 8 clock fields (`enabled`, `color`, `opacity`, `showSeconds`, `font`, `scale`, `style`, `glow`) for the outside-cycle screen |
 | `phase.red.durationMinutes` | `30` | number | Red duration (`1`–`1440` min; total `≤ 1440`) |
 | `phase.red.backgroundColor` | `#D93636` | string | Red HEX background |
 | `phase.red.clock.enabled` | `false` | boolean | Show clock during Red |
