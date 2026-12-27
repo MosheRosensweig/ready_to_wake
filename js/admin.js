@@ -13,6 +13,7 @@
   const dom = {
     headerModePill: document.getElementById('header-mode-pill'),
     headerStatePill: document.getElementById('header-state-pill'),
+    btnThemeToggle: document.getElementById('btn-theme-toggle'),
     btnInstallApp: document.getElementById('btn-install-app'),
     openDisplayLink: document.getElementById('open-display-link'),
 
@@ -1401,6 +1402,41 @@
       loadConfigFromSource(true);
     }
   });
+
+  // Admin UI theme toggle (defaults to Dark Mode, persisted per device)
+  const THEME_STORAGE_KEY = 'rtw.admin.theme.v1';
+
+  function applyAdminTheme(theme) {
+    const resolved = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', resolved);
+    const meta = document.getElementById('meta-theme-color');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0F172A' : '#FFFFFF');
+    if (dom.btnThemeToggle) {
+      const isDark = resolved === 'dark';
+      dom.btnThemeToggle.textContent = isDark ? '☀' : '☾';
+      dom.btnThemeToggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      dom.btnThemeToggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+    }
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, resolved);
+    } catch (_) {
+      // Ignore storage errors.
+    }
+  }
+
+  let initialTheme = 'dark';
+  try {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === 'light' || savedTheme === 'dark') initialTheme = savedTheme;
+  } catch (_) {}
+  applyAdminTheme(initialTheme);
+
+  if (dom.btnThemeToggle) {
+    dom.btnThemeToggle.addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      applyAdminTheme(current === 'dark' ? 'light' : 'dark');
+    });
+  }
 
   // PWA Service Worker + Install Prompt (Wake Admin standalone app)
   let deferredInstallPrompt = null;

@@ -1,13 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#FFFFFF">
+  <meta name="theme-color" content="#0F172A" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Wake Admin">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('rtw.admin.theme.v1');
+        var theme = (t === 'light' || t === 'dark') ? t : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        var m = document.getElementById('meta-theme-color');
+        if (m) m.setAttribute('content', theme === 'dark' ? '#0F172A' : '#FFFFFF');
+      } catch (_) {}
+    })();
+  </script>
   <title>Ready to Wake — Parent Settings</title>
   <link rel="manifest" href="./manifest-admin.json">
   <link rel="icon" type="image/svg+xml" href="./assets/admin-icon.svg">
@@ -30,6 +41,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <button class="btn btn-secondary btn-sm btn-icon" type="button" id="btn-theme-toggle" aria-label="Switch to light mode" title="Switch to light mode">☀</button>
         <button class="btn btn-primary btn-sm is-hidden" type="button" id="btn-install-app" style="display: none;">Install</button>
         <a class="btn btn-secondary btn-sm" id="open-display-link" href="./index.html" target="_blank" rel="noopener">
           <span class="header-open-label">Open Display</span>

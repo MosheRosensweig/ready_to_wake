@@ -6,11 +6,15 @@
   /* Default fallback background before JS resolves phase */
   --display-bg-initial: #0F172A;
 
-  /* Admin palette */
+  /* Admin palette (Light mode) */
+  color-scheme: light;
   --surface-page: #F4F6FA;
   --surface-card: #FFFFFF;
   --surface-subtle: #F8FAFC;
   --surface-muted: #EEF2F7;
+  --surface-control: #FFFFFF;
+  --surface-header: rgba(255, 255, 255, 0.88);
+  --surface-save-bar: rgba(255, 255, 255, 0.94);
   --border-subtle: #E2E8F0;
   --border-strong: #CBD5E1;
 
@@ -22,12 +26,36 @@
   --accent-hover: #1D4ED8;
   --accent-soft: #EFF6FF;
 
+  --btn-dark-bg: #0F172A;
+  --btn-dark-hover: #1E293B;
+  --btn-dark-text: #FFFFFF;
+
   --status-ok: #15803D;
   --status-ok-bg: #DCFCE7;
+  --status-ok-border: #86EFAC;
+  --status-ok-text: #14532D;
+
   --status-warn: #B45309;
   --status-warn-bg: #FEF3C7;
+  --status-warn-border: #FCD34D;
+  --status-warn-text: #78350F;
+
   --status-err: #B91C1C;
   --status-err-bg: #FEE2E2;
+  --status-err-border: #FCA5A5;
+  --status-err-text: #7F1D1D;
+
+  --status-info-bg: #EFF6FF;
+  --status-info-border: #BFDBFE;
+  --status-info-text: #1E3A8A;
+
+  --preset-ring: #FFFFFF;
+  --preset-outline: rgba(15, 23, 42, 0.2);
+  --active-segment-bg: #FFFFFF;
+  --active-segment-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  --slider-thumb-bg: #FFFFFF;
+  --swatch-inset: rgba(15, 23, 42, 0.12);
+  --timeline-divider: rgba(255, 255, 255, 0.65);
 
   --radius-sm: 10px;
   --radius-md: 16px;
@@ -35,7 +63,65 @@
   --radius-pill: 999px;
 
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+  --shadow-save-bar: 0 -4px 20px rgba(15, 23, 42, 0.06);
   --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.12);
+}
+
+/* Admin palette (Dark mode — default for Admin Mode) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-page: #0B1120;
+  --surface-card: #111827;
+  --surface-subtle: #0F172A;
+  --surface-muted: #1E293B;
+  --surface-control: #0F172A;
+  --surface-header: rgba(15, 23, 42, 0.86);
+  --surface-save-bar: rgba(15, 23, 42, 0.92);
+  --border-subtle: #1E293B;
+  --border-strong: #334155;
+
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-tertiary: #64748B;
+
+  --accent: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+
+  --btn-dark-bg: #F1F5F9;
+  --btn-dark-hover: #FFFFFF;
+  --btn-dark-text: #0F172A;
+
+  --status-ok: #4ADE80;
+  --status-ok-bg: rgba(34, 197, 94, 0.14);
+  --status-ok-border: rgba(74, 222, 128, 0.35);
+  --status-ok-text: #BBF7D0;
+
+  --status-warn: #FBBF24;
+  --status-warn-bg: rgba(245, 158, 11, 0.14);
+  --status-warn-border: rgba(251, 191, 36, 0.35);
+  --status-warn-text: #FDE68A;
+
+  --status-err: #F87171;
+  --status-err-bg: rgba(239, 68, 68, 0.15);
+  --status-err-border: rgba(248, 113, 113, 0.35);
+  --status-err-text: #FECACA;
+
+  --status-info-bg: rgba(59, 130, 246, 0.14);
+  --status-info-border: rgba(96, 165, 250, 0.35);
+  --status-info-text: #BFDBFE;
+
+  --preset-ring: #111827;
+  --preset-outline: rgba(241, 245, 249, 0.25);
+  --active-segment-bg: #334155;
+  --active-segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --slider-thumb-bg: #F1F5F9;
+  --swatch-inset: rgba(255, 255, 255, 0.14);
+  --timeline-divider: rgba(11, 17, 32, 0.55);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.25);
+  --shadow-save-bar: 0 -6px 24px rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 12px 36px rgba(0, 0, 0, 0.48);
 }
 
 *,
