@@ -1088,12 +1088,78 @@ body[data-layout="tabs"] .phase-card .phase-inline-preview {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-top: 10px;
   transition: opacity 0.2s ease;
+}
+
+.clock-details.is-collapsed {
+  display: none;
 }
 
 .clock-details.is-disabled {
   opacity: 0.42;
   pointer-events: none;
+}
+
+/* Compact inline duration stepper inside each phase card's Basics */
+.phase-duration-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.phase-duration-label {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Expandable "More details" button inside each phase card */
+.btn-more-details {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-more-details:hover {
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+.btn-more-details .more-summary {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-more-details .more-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-more-details .settings-chevron {
+  transition: transform 0.2s ease;
+}
+
+.btn-more-details[aria-expanded="true"] .settings-chevron {
+  transform: rotate(180deg);
 }
 
 /* Segmented pill control for clock glow / quick choices */

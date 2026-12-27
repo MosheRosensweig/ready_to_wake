@@ -515,6 +515,65 @@
       bgSection.appendChild(bgTitle);
       bgSection.appendChild(bgControl);
       bgSection.appendChild(bgPresetsWrap);
+
+      // Phase Duration stepper right inside Basics (synced with Schedule card)
+      const pDurRow = document.createElement('div');
+      pDurRow.className = 'phase-duration-row';
+      const pDurLabelWrap = document.createElement('div');
+      pDurLabelWrap.className = 'phase-duration-label';
+      const pDurTitle = document.createElement('span');
+      pDurTitle.className = 'toggle-label';
+      pDurTitle.textContent = 'Duration';
+      const pDurHuman = document.createElement('span');
+      pDurHuman.className = 'toggle-desc';
+      pDurLabelWrap.appendChild(pDurTitle);
+      pDurLabelWrap.appendChild(pDurHuman);
+
+      const pStepper = document.createElement('div');
+      pStepper.className = 'stepper';
+      const pMinusBtn = document.createElement('button');
+      pMinusBtn.type = 'button';
+      pMinusBtn.className = 'stepper-btn';
+      pMinusBtn.textContent = '−5';
+      pMinusBtn.setAttribute('aria-label', `Decrease ${meta.label} duration by 5 minutes`);
+
+      const pDurInput = document.createElement('input');
+      pDurInput.type = 'number';
+      pDurInput.className = 'stepper-input';
+      pDurInput.min = String(Schema.MIN_PHASE_MINUTES);
+      pDurInput.max = String(Schema.MAX_PHASE_MINUTES);
+      pDurInput.step = '1';
+      pDurInput.inputMode = 'numeric';
+      pDurInput.setAttribute('aria-label', `${meta.label} duration in minutes`);
+
+      const pDurUnit = document.createElement('span');
+      pDurUnit.className = 'stepper-unit';
+      pDurUnit.textContent = 'm';
+
+      const pPlusBtn = document.createElement('button');
+      pPlusBtn.type = 'button';
+      pPlusBtn.className = 'stepper-btn';
+      pPlusBtn.textContent = '+5';
+      pPlusBtn.setAttribute('aria-label', `Increase ${meta.label} duration by 5 minutes`);
+
+      pMinusBtn.addEventListener('click', () => adjustDuration(id, -5));
+      pPlusBtn.addEventListener('click', () => adjustDuration(id, 5));
+      pDurInput.addEventListener('input', () => {
+        const val = parseInt(pDurInput.value, 10);
+        draftConfig.schedule.phases[id].durationMinutes = Number.isFinite(val) ? val : NaN;
+        if (durationRefs[id] && durationRefs[id].input !== document.activeElement) {
+          durationRefs[id].input.value = Number.isFinite(val) ? String(val) : '';
+        }
+        onDraftChanged();
+      });
+
+      pStepper.appendChild(pMinusBtn);
+      pStepper.appendChild(pDurInput);
+      pStepper.appendChild(pDurUnit);
+      pStepper.appendChild(pPlusBtn);
+      pDurRow.appendChild(pDurLabelWrap);
+      pDurRow.appendChild(pStepper);
+      bgSection.appendChild(pDurRow);
       content.appendChild(bgSection);
 
       // Clock Display subsection
@@ -539,7 +598,35 @@
       const clockEnabled = enableRow.querySelector('input');
 
       const details = document.createElement('div');
-      details.className = 'clock-details';
+      details.className = 'clock-details is-collapsed';
+      details.id = `clock-details-${id}`;
+
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'btn-more-details';
+      moreBtn.setAttribute('aria-expanded', 'false');
+      moreBtn.setAttribute('aria-controls', details.id);
+      const moreLabel = document.createElement('span');
+      moreLabel.textContent = 'More details';
+      const moreRight = document.createElement('span');
+      moreRight.className = 'more-right';
+      const moreSummary = document.createElement('span');
+      moreSummary.className = 'more-summary';
+      const moreChevron = document.createElement('span');
+      moreChevron.className = 'settings-chevron';
+      moreChevron.setAttribute('aria-hidden', 'true');
+      moreChevron.textContent = '▼';
+      moreRight.appendChild(moreSummary);
+      moreRight.appendChild(moreChevron);
+      moreBtn.appendChild(moreLabel);
+      moreBtn.appendChild(moreRight);
+
+      moreBtn.addEventListener('click', () => {
+        const isOpen = moreBtn.getAttribute('aria-expanded') === 'true';
+        moreBtn.setAttribute('aria-expanded', String(!isOpen));
+        moreLabel.textContent = isOpen ? 'More details' : 'Hide details';
+        details.classList.toggle('is-collapsed', isOpen);
+      });
 
       // Clock text color
       const cColorField = document.createElement('div');
@@ -790,11 +877,12 @@
       details.appendChild(styleField);
       details.appendChild(glowField);
       details.appendChild(secRow);
-      details.appendChild(contrastHint);
 
       clockSection.appendChild(clockTitle);
       clockSection.appendChild(enableRow);
+      clockSection.appendChild(moreBtn);
       clockSection.appendChild(details);
+      clockSection.appendChild(contrastHint);
       content.appendChild(clockSection);
       card.appendChild(content);
 
@@ -806,6 +894,10 @@
         durPill,
         inlinePreview,
         inlineClockEls,
+        pDurInput,
+        pDurHuman,
+        moreBtn,
+        moreSummary,
         bgPickerWrap,
         bgPicker,
         bgHex,
@@ -837,6 +929,9 @@
     if (next > Schema.MAX_PHASE_MINUTES) next = Schema.MAX_PHASE_MINUTES;
     phase.durationMinutes = next;
     durationRefs[phaseId].input.value = String(next);
+    if (phaseRefs[phaseId] && phaseRefs[phaseId].pDurInput) {
+      phaseRefs[phaseId].pDurInput.value = String(next);
+    }
     onDraftChanged();
   }
 
@@ -855,6 +950,9 @@
       const pRef = phaseRefs[id];
 
       dRef.input.value = Number.isFinite(p.durationMinutes) ? String(p.durationMinutes) : '';
+      if (pRef.pDurInput) {
+        pRef.pDurInput.value = Number.isFinite(p.durationMinutes) ? String(p.durationMinutes) : '';
+      }
       pRef.bgPicker.value = p.backgroundColor;
       pRef.bgHex.value = p.backgroundColor;
       pRef.bgHex.classList.remove('is-invalid');
@@ -1011,11 +1109,23 @@
         pr.clockMeta.textContent = 'No clock';
       }
 
-      // Duration row
+      // Duration row (Schedule card + Phase card Basics)
       dr.dot.style.backgroundColor = p.backgroundColor;
       const isDurValid = Number.isInteger(p.durationMinutes) && p.durationMinutes >= Schema.MIN_PHASE_MINUTES && p.durationMinutes <= Schema.MAX_PHASE_MINUTES;
       dr.input.classList.toggle('is-invalid', !isDurValid);
       dr.human.textContent = isDurValid ? Schedule.formatDuration(p.durationMinutes) : 'Enter 1–1440 min';
+      if (cr.pDurInput) {
+        cr.pDurInput.classList.toggle('is-invalid', !isDurValid);
+        if (document.activeElement !== cr.pDurInput) {
+          cr.pDurInput.value = Number.isFinite(p.durationMinutes) ? String(p.durationMinutes) : '';
+        }
+      }
+      if (document.activeElement !== dr.input) {
+        dr.input.value = Number.isFinite(p.durationMinutes) ? String(p.durationMinutes) : '';
+      }
+      if (cr.pDurHuman) {
+        cr.pDurHuman.textContent = isDurValid ? Schedule.formatDuration(p.durationMinutes) : 'Enter 1–1440 min';
+      }
 
       // Phase card styling & inline preview
       cr.accent.style.backgroundColor = p.backgroundColor;
@@ -1040,6 +1150,19 @@
       cr.details.classList.toggle('is-disabled', !p.clock.enabled);
       cr.opacityVal.textContent = `${Math.round(p.clock.opacity * 100)}%`;
       cr.sizeVal.textContent = `${Math.round((Number(p.clock.scale) || 1) * 100)}%`;
+      if (cr.moreSummary) {
+        if (!p.clock.enabled) {
+          cr.moreSummary.textContent = 'Clock off';
+        } else {
+          const bits = [`${Math.round(p.clock.opacity * 100)}%`];
+          const fontMeta = Schema.CLOCK_FONTS.find((f) => f.id === p.clock.font);
+          if (fontMeta && p.clock.font !== 'rounded') bits.push(fontMeta.label);
+          if (p.clock.style && p.clock.style !== 'solid') bits.push(p.clock.style);
+          if (p.clock.glow && p.clock.glow !== 'none') bits.push('glow');
+          if (p.clock.showSeconds) bits.push('sec');
+          cr.moreSummary.textContent = bits.join(' · ');
+        }
+      }
       cr.glowBtns.forEach(({ id: glowId, el }) => {
         el.classList.toggle('is-active', glowId === (p.clock.glow || 'none'));
       });
