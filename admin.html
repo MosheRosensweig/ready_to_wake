@@ -179,8 +179,21 @@
         </div>
 
         <p class="help-text" id="sync-meta-info"></p>
-        <p class="help-text" id="display-link-row" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
-          <strong>Bedroom Display URL:</strong> <a id="sync-display-url-link" href="./index.html" target="_blank" rel="noopener" style="color: var(--accent); word-break: break-all;"></a>
+        <div class="shortcuts-box" style="padding-top: 10px; border-top: 1px solid var(--border-subtle);">
+          <p class="field-label" style="margin: 0 0 6px;">Short Links</p>
+          <div class="shortcut-row">
+            <span class="shortcut-label">Display</span>
+            <a class="shortcut-link" href="https://tinyurl.com/moshe-wake" target="_blank" rel="noopener">tinyurl.com/moshe-wake</a>
+            <button class="btn btn-secondary btn-sm btn-copy-shortcut" type="button" data-copy-url="https://tinyurl.com/moshe-wake" data-copy-label="Display short link">Copy</button>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-label">Admin</span>
+            <a class="shortcut-link" href="https://tinyurl.com/moshe-wake-admin" target="_blank" rel="noopener">tinyurl.com/moshe-wake-admin</a>
+            <button class="btn btn-secondary btn-sm btn-copy-shortcut" type="button" data-copy-url="https://tinyurl.com/moshe-wake-admin" data-copy-label="Admin short link">Copy</button>
+          </div>
+        </div>
+        <p class="help-text" id="display-link-row">
+          <strong>Direct Display URL:</strong> <a id="sync-display-url-link" href="./index.html" target="_blank" rel="noopener" style="color: var(--accent); word-break: break-all;"></a>
         </p>
         <p class="help-text" id="pwa-install-hint">
           <strong>Install as apps:</strong> Open <code>admin.html</code> on the parent phone (installs as <strong>Wake Admin</strong>) and <code>index.html</code> on the bedroom phone (installs as <strong>Ready to Wake</strong>). Use Chrome’s <strong>⋮ → Install app / Add to Home screen</strong> or Safari’s <strong>Share → Add to Home Screen</strong>.

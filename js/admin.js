@@ -1363,6 +1363,23 @@
     }
   });
 
+  document.querySelectorAll('.btn-copy-shortcut').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const url = btn.dataset.copyUrl;
+      const label = btn.dataset.copyLabel || 'Link';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+          showSyncFeedback('ok', `Copied ${label}: ${url}`);
+        } else {
+          window.prompt(`Copy ${label}:`, url);
+        }
+      } catch (_) {
+        window.prompt(`Copy ${label}:`, url);
+      }
+    });
+  });
+
   dom.btnReloadRemote.addEventListener('click', async () => {
     showSyncFeedback('warn', 'Refreshing from spreadsheet…');
     const res = await loadConfigFromSource(true);
