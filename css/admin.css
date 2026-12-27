@@ -358,9 +358,9 @@ select {
 
 .preview-label-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 4px;
+  gap: 2px 4px;
   font-size: 0.82rem;
   font-weight: 700;
 }
@@ -368,6 +368,7 @@ select {
 .preview-meta {
   font-size: 0.72rem;
   color: var(--text-tertiary);
+  white-space: nowrap;
 }
 
 .demo-cta-row {
@@ -1369,12 +1370,22 @@ select {
 @media (max-width: 420px) {
   .demo-cta-row {
     width: 100%;
-    display: grid;
-    grid-template-columns: 1fr auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .demo-cta-row .btn {
+    flex: 1 1 150px;
     width: auto;
+  }
+
+  .preview-label-row {
+    font-size: 0.74rem;
+  }
+
+  .preview-meta {
+    font-size: 0.66rem;
   }
 
   .header-open-label {
