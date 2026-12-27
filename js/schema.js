@@ -1,0 +1,694 @@
+/*
+ * Configuration schema, validation, serialization, and spreadsheet/CSV helpers.
+ * Designed to stay extensible for future phases, schedules, backgrounds, and devices.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.RTW = root.RTW || {};
+    root.RTW.Schema = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis, function () {
+  'use strict';
+
+  const SCHEMA_VERSION = 1;
+  const MAX_CYCLE_MINUTES = 1440;
+  const MIN_PHASE_MINUTES = 1;
+  const MAX_PHASE_MINUTES = 1440;
+  const MIN_CLOCK_OPACITY = 0.1;
+  const MAX_CLOCK_OPACITY = 1;
+
+  // Ordered registry of phases supported by the current 3-phase UI.
+  // Adding phases later only requires registering metadata here (or reading dynamic phase.* keys).
+  const PHASE_IDS = ['red', 'yellow', 'green'];
+
+  const PHASE_META = {
+    red: {
+      id: 'red',
+      order: 1,
+      label: 'Red',
+      meaning: 'Still bedtime — stay in bed',
+      defaultDuration: 30,
+      defaultBackground: '#D93636',
+      presets: ['#D93636', '#B91C1C', '#991B1B', '#C2410C', '#881337'],
+      defaultClock: {
+        enabled: false,
+        color: '#FFFFFF',
+        opacity: 0.8,
+        showSeconds: false
+      }
+    },
+    yellow: {
+      id: 'yellow',
+      order: 2,
+      label: 'Yellow',
+      meaning: 'Almost time to wake up',
+      defaultDuration: 30,
+      defaultBackground: '#F4D34F',
+      presets: ['#F4D34F', '#EAB308', '#F59E0B', '#D97706', '#FDE047'],
+      defaultClock: {
+        enabled: true,
+        color: '#FFFFFF',
+        opacity: 0.8,
+        showSeconds: false
+      }
+    },
+    green: {
+      id: 'green',
+      order: 3,
+      label: 'Green',
+      meaning: 'It is okay to wake up',
+      defaultDuration: 120,
+      defaultBackground: '#38A852',
+      presets: ['#38A852', '#16A34A', '#15803D', '#0D9488', '#22C55E'],
+      defaultClock: {
+        enabled: true,
+        color: '#FFFFFF',
+        opacity: 1,
+        showSeconds: false
+      }
+    }
+  };
+
+  const COMMON_TIMEZONES = [
+    'America/New_York',
+    'America/Chicago',
+    'America/Denver',
+    'America/Phoenix',
+    'America/Los_Angeles',
+    'America/Anchorage',
+    'Pacific/Honolulu',
+    'America/Toronto',
+    'America/Vancouver',
+    'America/Mexico_City',
+    'America/Sao_Paulo',
+    'Europe/London',
+    'Europe/Dublin',
+    'Europe/Paris',
+    'Europe/Berlin',
+    'Europe/Madrid',
+    'Europe/Rome',
+    'Europe/Amsterdam',
+    'Europe/Zurich',
+    'Europe/Stockholm',
+    'Europe/Athens',
+    'Asia/Jerusalem',
+    'Asia/Dubai',
+    'Asia/Kolkata',
+    'Asia/Bangkok',
+    'Asia/Singapore',
+    'Asia/Shanghai',
+    'Asia/Tokyo',
+    'Asia/Seoul',
+    'Australia/Sydney',
+    'Australia/Melbourne',
+    'Pacific/Auckland',
+    'UTC'
+  ];
+
+  function detectTimeZone() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz && isValidTimeZone(tz)) return tz;
+    } catch (_) {
+      // Ignore environments without Intl timezone lookup.
+    }
+    return 'America/New_York';
+  }
+
+  function isValidTimeZone(tz) {
+    if (typeof tz !== 'string' || !tz.trim()) return false;
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz.trim() }).format(new Date(0));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function createDefaultConfig(timezoneOverride) {
+    const tz = timezoneOverride && isValidTimeZone(timezoneOverride)
+      ? timezoneOverride.trim()
+      : detectTimeZone();
+
+    const phases = {};
+    for (const id of PHASE_IDS) {
+      const meta = PHASE_META[id];
+      phases[id] = {
+        id: meta.id,
+        label: meta.label,
+        order: meta.order,
+        durationMinutes: meta.defaultDuration,
+        backgroundColor: meta.defaultBackground,
+        clock: {
+          enabled: meta.defaultClock.enabled,
+          color: meta.defaultClock.color,
+          opacity: meta.defaultClock.opacity,
+          showSeconds: meta.defaultClock.showSeconds
+        }
+      };
+    }
+
+    return {
+      version: SCHEMA_VERSION,
+      revision: 0,
+      updatedAt: null,
+      timezone: tz,
+      schedule: {
+        id: 'default',
+        startTime: '06:00',
+        phases
+      }
+    };
+  }
+
+  function normalizeHex(value) {
+    if (typeof value !== 'string') return null;
+    let clean = value.trim();
+    if (!clean) return null;
+    if (!clean.startsWith('#')) clean = '#' + clean;
+    if (/^#[0-9a-fA-F]{3}$/.test(clean)) {
+      clean = '#' + clean[1] + clean[1] + clean[2] + clean[2] + clean[3] + clean[3];
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(clean)) {
+      return clean.toUpperCase();
+    }
+    return null;
+  }
+
+  function normalizeTimeHHMM(value) {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      const hh = String(value.getHours()).padStart(2, '0');
+      const mm = String(value.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    // Plain 24-hour HH:MM or HH:MM:SS
+    let match = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (match) {
+      const h = Number(match[1]);
+      const m = Number(match[2]);
+      if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+      return null;
+    }
+
+    // 12-hour format exported by spreadsheets (e.g. "6:00:00 AM" or "6:30 PM")
+    match = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+    if (match) {
+      let h = Number(match[1]);
+      const m = Number(match[2]);
+      const period = match[3].toUpperCase();
+      if (h < 1 || h > 12 || m < 0 || m > 59) return null;
+      if (period === 'AM' && h === 12) h = 0;
+      if (period === 'PM' && h !== 12) h += 12;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // Google Sheets serialized time-only ISO string (e.g. 1899-12-30T06:00:00.000Z)
+    match = trimmed.match(/^1899-12-3[01]T(\d{2}):(\d{2})/);
+    if (match) {
+      const h = Number(match[1]);
+      const m = Number(match[2]);
+      if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+    }
+
+    return null;
+  }
+
+  function parseBoolean(value) {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') {
+      if (value === 1) return true;
+      if (value === 0) return false;
+      return null;
+    }
+    if (typeof value === 'string') {
+      const norm = value.trim().toLowerCase();
+      if (['true', '1', 'yes', 'on'].includes(norm)) return true;
+      if (['false', '0', 'no', 'off'].includes(norm)) return false;
+    }
+    return null;
+  }
+
+  function parseStrictNumber(value) {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (!trimmed) return null;
+      const num = Number(trimmed);
+      return Number.isFinite(num) ? num : null;
+    }
+    return null;
+  }
+
+  function sanitizeLabel(value, fallback) {
+    if (typeof value !== 'string') return fallback;
+    const cleaned = value.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 32);
+    return cleaned || fallback;
+  }
+
+  function validateConfig(raw) {
+    const errors = [];
+    if (!raw || typeof raw !== 'object') {
+      return { valid: false, errors: ['Configuration must be an object.'], config: null };
+    }
+
+    const versionRaw = raw.version !== undefined ? parseStrictNumber(raw.version) : SCHEMA_VERSION;
+    if (versionRaw === null || !Number.isInteger(versionRaw) || versionRaw < 1) {
+      errors.push('Configuration version must be a positive integer.');
+    }
+
+    const revisionRaw = raw.revision !== undefined ? parseStrictNumber(raw.revision) : 0;
+    const revision = revisionRaw !== null && Number.isInteger(revisionRaw) && revisionRaw >= 0
+      ? revisionRaw
+      : 0;
+    if (raw.revision !== undefined && (revisionRaw === null || !Number.isInteger(revisionRaw) || revisionRaw < 0)) {
+      errors.push('Configuration revision must be a non-negative integer.');
+    }
+
+    let updatedAt = null;
+    if (raw.updatedAt !== undefined && raw.updatedAt !== null && String(raw.updatedAt).trim() !== '') {
+      const d = new Date(raw.updatedAt);
+      if (Number.isNaN(d.getTime())) {
+        errors.push('updatedAt must be a valid ISO timestamp.');
+      } else {
+        updatedAt = d.toISOString();
+      }
+    }
+
+    const timezone = typeof raw.timezone === 'string' && raw.timezone.trim()
+      ? raw.timezone.trim()
+      : detectTimeZone();
+    if (!isValidTimeZone(timezone)) {
+      errors.push(`Invalid timezone: "${raw.timezone}".`);
+    }
+
+    const scheduleRaw = raw.schedule;
+    if (!scheduleRaw || typeof scheduleRaw !== 'object') {
+      return { valid: false, errors: ['Missing schedule configuration.'], config: null };
+    }
+
+    const startTime = normalizeTimeHHMM(scheduleRaw.startTime);
+    if (!startTime) {
+      errors.push('Start time must be a valid time in HH:MM format.');
+    }
+
+    const scheduleId = typeof scheduleRaw.id === 'string' && /^[a-zA-Z0-9_-]{1,32}$/.test(scheduleRaw.id.trim())
+      ? scheduleRaw.id.trim()
+      : 'default';
+
+    const phasesRaw = scheduleRaw.phases;
+    if (!phasesRaw || typeof phasesRaw !== 'object') {
+      return { valid: false, errors: ['Missing phase definitions.'], config: null };
+    }
+
+    const phases = {};
+    let totalMinutes = 0;
+
+    for (const id of PHASE_IDS) {
+      const meta = PHASE_META[id];
+      const pRaw = phasesRaw[id];
+      if (!pRaw || typeof pRaw !== 'object') {
+        errors.push(`Missing "${meta.label}" phase settings.`);
+        continue;
+      }
+
+      const durRaw = parseStrictNumber(pRaw.durationMinutes);
+      if (
+        durRaw === null ||
+        !Number.isInteger(durRaw) ||
+        durRaw < MIN_PHASE_MINUTES ||
+        durRaw > MAX_PHASE_MINUTES
+      ) {
+        errors.push(`${meta.label} duration must be a whole number between ${MIN_PHASE_MINUTES} and ${MAX_PHASE_MINUTES} minutes.`);
+      } else {
+        totalMinutes += durRaw;
+      }
+
+      const bgColor = normalizeHex(pRaw.backgroundColor);
+      if (!bgColor) {
+        errors.push(`${meta.label} background color must be a valid 6-digit HEX color (e.g. ${meta.defaultBackground}).`);
+      }
+
+      const clockRaw = pRaw.clock;
+      if (!clockRaw || typeof clockRaw !== 'object') {
+        errors.push(`Missing ${meta.label} clock settings.`);
+        continue;
+      }
+
+      const enabled = parseBoolean(clockRaw.enabled);
+      if (enabled === null) {
+        errors.push(`${meta.label} clock enabled flag must be true or false.`);
+      }
+
+      const clockColor = normalizeHex(clockRaw.color);
+      if (!clockColor) {
+        errors.push(`${meta.label} clock text color must be a valid HEX color.`);
+      }
+
+      const opacityRaw = parseStrictNumber(clockRaw.opacity);
+      if (opacityRaw === null || opacityRaw < MIN_CLOCK_OPACITY || opacityRaw > MAX_CLOCK_OPACITY) {
+        errors.push(`${meta.label} clock brightness must be between ${Math.round(MIN_CLOCK_OPACITY * 100)}% and 100%.`);
+      }
+
+      const showSeconds = parseBoolean(clockRaw.showSeconds);
+      if (showSeconds === null) {
+        errors.push(`${meta.label} show seconds flag must be true or false.`);
+      }
+
+      const orderRaw = pRaw.order !== undefined ? parseStrictNumber(pRaw.order) : meta.order;
+      const order = orderRaw !== null && Number.isInteger(orderRaw) && orderRaw >= 1
+        ? orderRaw
+        : meta.order;
+
+      phases[id] = {
+        id,
+        label: sanitizeLabel(pRaw.label, meta.label),
+        order,
+        durationMinutes: durRaw !== null ? Math.round(durRaw) : meta.defaultDuration,
+        backgroundColor: bgColor || meta.defaultBackground,
+        clock: {
+          enabled: enabled !== null ? enabled : meta.defaultClock.enabled,
+          color: clockColor || meta.defaultClock.color,
+          opacity: opacityRaw !== null ? Math.round(opacityRaw * 100) / 100 : meta.defaultClock.opacity,
+          showSeconds: showSeconds !== null ? showSeconds : meta.defaultClock.showSeconds
+        }
+      };
+    }
+
+    if (totalMinutes > MAX_CYCLE_MINUTES) {
+      errors.push(`Total cycle duration (${totalMinutes} min) cannot exceed 24 hours (${MAX_CYCLE_MINUTES} min).`);
+    }
+
+    if (errors.length > 0) {
+      return { valid: false, errors, config: null };
+    }
+
+    return {
+      valid: true,
+      errors: [],
+      config: {
+        version: versionRaw,
+        revision,
+        updatedAt,
+        timezone,
+        schedule: {
+          id: scheduleId,
+          startTime,
+          phases
+        }
+      }
+    };
+  }
+
+  function getOrderedPhases(config) {
+    const phasesObj = (config && config.schedule && config.schedule.phases) || {};
+    return Object.keys(phasesObj)
+      .map((key) => phasesObj[key])
+      .filter((p) => p && typeof p === 'object')
+      .sort((a, b) => (a.order || 999) - (b.order || 999));
+  }
+
+  // Canonical signature of visual/behavioral settings (ignores revision/updatedAt)
+  // so polls do not trigger unnecessary transitions or DOM churn.
+  function computeSignature(config) {
+    const ordered = getOrderedPhases(config).map((p) => ({
+      id: p.id,
+      order: p.order,
+      durationMinutes: p.durationMinutes,
+      backgroundColor: p.backgroundColor,
+      clock: {
+        enabled: Boolean(p.clock.enabled),
+        color: p.clock.color,
+        opacity: Math.round(Number(p.clock.opacity) * 100) / 100,
+        showSeconds: Boolean(p.clock.showSeconds)
+      }
+    }));
+    return JSON.stringify({
+      version: config.version,
+      timezone: config.timezone,
+      scheduleId: config.schedule.id,
+      startTime: config.schedule.startTime,
+      phases: ordered
+    });
+  }
+
+  function isRemoteNewer(currentConfig, remoteConfig) {
+    if (!currentConfig) return true;
+    const curRev = Number(currentConfig.revision) || 0;
+    const remRev = Number(remoteConfig.revision) || 0;
+
+    if (remRev < curRev) return false;
+    if (remRev > curRev) return true;
+
+    // Equal revision: accept if content changed and timestamp is not strictly older.
+    // This supports manual spreadsheet edits even when revision is left unchanged.
+    const curSig = computeSignature(currentConfig);
+    const remSig = computeSignature(remoteConfig);
+    if (curSig === remSig) return false;
+
+    const curMs = currentConfig.updatedAt ? Date.parse(currentConfig.updatedAt) : 0;
+    const remMs = remoteConfig.updatedAt ? Date.parse(remoteConfig.updatedAt) : 0;
+    return remMs >= curMs;
+  }
+
+  function configToRows(config) {
+    const ts = config.updatedAt || new Date().toISOString();
+    const rows = [
+      ['key', 'value', 'type', 'description', 'updated_at'],
+      ['version', String(config.version), 'number', 'Schema version', ts],
+      ['revision', String(config.revision || 0), 'number', 'Monotonic save counter for conflict protection', ts],
+      ['updatedAt', ts, 'string', 'Last configuration update (ISO 8601 UTC)', ts],
+      ['timezone', config.timezone, 'string', 'IANA timezone for schedule evaluation', ts],
+      ['schedule.id', config.schedule.id || 'default', 'string', 'Active schedule identifier', ts],
+      ['schedule.startTime', config.schedule.startTime, 'string', 'Daily cycle start time (24h HH:MM)', ts]
+    ];
+
+    for (const phase of getOrderedPhases(config)) {
+      const prefix = `phase.${phase.id}`;
+      const label = phase.label || (PHASE_META[phase.id] && PHASE_META[phase.id].label) || phase.id;
+      rows.push(
+        [`${prefix}.label`, label, 'string', `Display name for ${label} phase`, ts],
+        [`${prefix}.order`, String(phase.order), 'number', `Sequence order for ${label} phase`, ts],
+        [`${prefix}.durationMinutes`, String(phase.durationMinutes), 'number', `Duration of ${label} phase in minutes`, ts],
+        [`${prefix}.backgroundColor`, phase.backgroundColor, 'string', `Background HEX color for ${label} phase`, ts],
+        [`${prefix}.clock.enabled`, String(Boolean(phase.clock.enabled)), 'boolean', `Show clock during ${label} phase`, ts],
+        [`${prefix}.clock.color`, phase.clock.color, 'string', `Clock text HEX color during ${label} phase`, ts],
+        [`${prefix}.clock.opacity`, String(Math.round(phase.clock.opacity * 100) / 100), 'number', `Clock opacity (0.1 to 1.0) during ${label} phase`, ts],
+        [`${prefix}.clock.showSeconds`, String(Boolean(phase.clock.showSeconds)), 'boolean', `Show seconds during ${label} phase`, ts]
+      );
+    }
+
+    return rows;
+  }
+
+  function rowsToConfig(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { valid: false, errors: ['Spreadsheet contains no configuration rows.'], config: null };
+    }
+
+    const map = {};
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
+      let key;
+      let val;
+      if (Array.isArray(row)) {
+        key = row[0] !== undefined && row[0] !== null ? String(row[0]).trim() : '';
+        val = row[1];
+      } else if (row && typeof row === 'object') {
+        key = row.key !== undefined && row.key !== null ? String(row.key).trim() : '';
+        val = row.value;
+      }
+      if (!key || key.toLowerCase() === 'key') continue;
+      map[key] = val;
+    }
+
+    if (Object.keys(map).length === 0) {
+      return { valid: false, errors: ['Spreadsheet has no valid key/value rows.'], config: null };
+    }
+
+    const phases = {};
+    for (const id of PHASE_IDS) {
+      const p = `phase.${id}`;
+      // Only assemble phase if at least one key exists for it.
+      if (
+        map[`${p}.durationMinutes`] !== undefined ||
+        map[`${p}.backgroundColor`] !== undefined ||
+        map[`${p}.clock.enabled`] !== undefined
+      ) {
+        phases[id] = {
+          id,
+          label: map[`${p}.label`],
+          order: map[`${p}.order`],
+          durationMinutes: map[`${p}.durationMinutes`],
+          backgroundColor: map[`${p}.backgroundColor`],
+          clock: {
+            enabled: map[`${p}.clock.enabled`],
+            color: map[`${p}.clock.color`],
+            opacity: map[`${p}.clock.opacity`],
+            showSeconds: map[`${p}.clock.showSeconds`]
+          }
+        };
+      }
+    }
+
+    return validateConfig({
+      version: map.version,
+      revision: map.revision,
+      updatedAt: map.updatedAt,
+      timezone: map.timezone,
+      schedule: {
+        id: map['schedule.id'] || 'default',
+        startTime: map['schedule.startTime'],
+        phases
+      }
+    });
+  }
+
+  function escapeCsvCell(value) {
+    const str = String(value === null || value === undefined ? '' : value);
+    // Neutralize potential spreadsheet formula characters when exporting CSV.
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    if (/[",\n\r]/.test(safe)) {
+      return `"${safe.replace(/"/g, '""')}"`;
+    }
+    return safe;
+  }
+
+  function configToCsv(config) {
+    return configToRows(config)
+      .map((row) => row.map(escapeCsvCell).join(','))
+      .join('\r\n');
+  }
+
+  function parseCsv(text) {
+    if (typeof text !== 'string') return [];
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i += 1) {
+      const ch = text[i];
+      const next = text[i + 1];
+
+      if (inQuotes) {
+        if (ch === '"' && next === '"') {
+          cell += '"';
+          i += 1;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          cell += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cell);
+        cell = '';
+      } else if (ch === '\r' && next === '\n') {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = '';
+        i += 1;
+      } else if (ch === '\n' || ch === '\r') {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = '';
+      } else {
+        cell += ch;
+      }
+    }
+
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell);
+      rows.push(row);
+    }
+
+    return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
+  }
+
+  function hexToRgb(hex) {
+    const norm = normalizeHex(hex);
+    if (!norm) return null;
+    return {
+      r: parseInt(norm.slice(1, 3), 16),
+      g: parseInt(norm.slice(3, 5), 16),
+      b: parseInt(norm.slice(5, 7), 16)
+    };
+  }
+
+  function blendOverHex(fgHex, alpha, bgHex) {
+    const fg = hexToRgb(fgHex);
+    const bg = hexToRgb(bgHex);
+    if (!fg || !bg) return normalizeHex(fgHex) || '#FFFFFF';
+    const a = Math.max(0, Math.min(1, Number(alpha)));
+    const r = Math.round(fg.r * a + bg.r * (1 - a));
+    const g = Math.round(fg.g * a + bg.g * (1 - a));
+    const b = Math.round(fg.b * a + bg.b * (1 - a));
+    return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
+  function relativeLuminance(hex) {
+    const rgb = hexToRgb(hex);
+    if (!rgb) return 0;
+    const convert = (c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * convert(rgb.r) + 0.7152 * convert(rgb.g) + 0.0722 * convert(rgb.b);
+  }
+
+  function contrastRatio(hexA, hexB) {
+    const l1 = relativeLuminance(hexA);
+    const l2 = relativeLuminance(hexB);
+    const lighter = Math.max(l1, l2);
+    const darker = Math.min(l1, l2);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  return {
+    SCHEMA_VERSION,
+    MAX_CYCLE_MINUTES,
+    MIN_PHASE_MINUTES,
+    MAX_PHASE_MINUTES,
+    MIN_CLOCK_OPACITY,
+    MAX_CLOCK_OPACITY,
+    PHASE_IDS,
+    PHASE_META,
+    COMMON_TIMEZONES,
+    detectTimeZone,
+    isValidTimeZone,
+    clone,
+    createDefaultConfig,
+    normalizeHex,
+    normalizeTimeHHMM,
+    parseBoolean,
+    validateConfig,
+    getOrderedPhases,
+    computeSignature,
+    isRemoteNewer,
+    configToRows,
+    rowsToConfig,
+    configToCsv,
+    parseCsv,
+    blendOverHex,
+    contrastRatio
+  };
+});

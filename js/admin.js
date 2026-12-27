@@ -1,0 +1,1283 @@
+/*
+ * Admin Mode controller for parents.
+ * Manages draft vs. saved configuration, live previews, timeline calculations,
+ * conflict-safe saving, spreadsheet connection setup, and the transition demo.
+ */
+(function () {
+  'use strict';
+
+  const { Schema, Schedule, Sync, ClockView } = window.RTW;
+
+  const CLOCK_PRESETS = ['#FFFFFF', '#FEF3C7', '#1E293B'];
+
+  const dom = {
+    headerModePill: document.getElementById('header-mode-pill'),
+    headerStatePill: document.getElementById('header-state-pill'),
+    openDisplayLink: document.getElementById('open-display-link'),
+
+    errorBanner: document.getElementById('error-banner'),
+    errorBannerTitle: document.getElementById('error-banner-title'),
+    errorBannerBody: document.getElementById('error-banner-body'),
+
+    conflictBanner: document.getElementById('conflict-banner'),
+    conflictBannerBody: document.getElementById('conflict-banner-body'),
+    conflictLoadLatest: document.getElementById('conflict-load-latest'),
+    conflictOverwrite: document.getElementById('conflict-overwrite'),
+
+    localModeBanner: document.getElementById('local-mode-banner'),
+
+    previewGrid: document.getElementById('preview-grid'),
+    btnPlayDemo: document.getElementById('btn-play-demo'),
+
+    totalDurationPill: document.getElementById('total-duration-pill'),
+    inputStartTime: document.getElementById('input-start-time'),
+    startTimeEcho: document.getElementById('start-time-echo'),
+    inputTimezone: document.getElementById('input-timezone'),
+    timezoneNowEcho: document.getElementById('timezone-now-echo'),
+    timelineBar: document.getElementById('timeline-bar'),
+    timelineLegend: document.getElementById('timeline-legend'),
+    timelineNote: document.getElementById('timeline-note'),
+    durationGrid: document.getElementById('duration-grid'),
+    phasesGrid: document.getElementById('phases-grid'),
+
+    syncDetails: document.getElementById('sync-details'),
+    syncCardPill: document.getElementById('sync-card-pill'),
+    inputEndpointUrl: document.getElementById('input-endpoint-url'),
+    inputReadonlyUrl: document.getElementById('input-readonly-url'),
+    syncFeedback: document.getElementById('sync-feedback'),
+    btnSaveSync: document.getElementById('btn-save-sync'),
+    btnTestSync: document.getElementById('btn-test-sync'),
+    btnResetSync: document.getElementById('btn-reset-sync'),
+    btnCopyDisplayUrl: document.getElementById('btn-copy-display-url'),
+    btnReloadRemote: document.getElementById('btn-reload-remote'),
+    btnExportCsv: document.getElementById('btn-export-csv'),
+    btnResetDefaults: document.getElementById('btn-reset-defaults'),
+    syncMetaInfo: document.getElementById('sync-meta-info'),
+
+    saveStatus: document.getElementById('save-status'),
+    saveStatusText: document.getElementById('save-status-text'),
+    btnDiscard: document.getElementById('btn-discard'),
+    btnApply: document.getElementById('btn-apply'),
+    applySpinner: document.getElementById('apply-spinner'),
+    applyLabel: document.getElementById('apply-label'),
+
+    demoOverlay: document.getElementById('demo-overlay'),
+    demoClockMount: document.getElementById('demo-clock-mount'),
+    demoPhaseLabel: document.getElementById('demo-phase-label'),
+    demoTimingLabel: document.getElementById('demo-timing-label'),
+    demoProgressTrack: document.getElementById('demo-progress-track'),
+    demoBtnToggle: document.getElementById('demo-btn-toggle'),
+    demoBtnRestart: document.getElementById('demo-btn-restart'),
+    demoBtnExit: document.getElementById('demo-btn-exit')
+  };
+
+  let syncTarget = Sync.getSyncTarget();
+  let savedConfig = Schema.createDefaultConfig();
+  let draftConfig = Schema.clone(savedConfig);
+  let baseRevision = 0;
+  let isSaving = false;
+  let lastSavedTimeStr = '';
+  let lastSaveError = '';
+  let conflictLatest = null;
+  let previewTickTimer = null;
+
+  // Dynamic UI control references keyed by phase id.
+  const previewRefs = {};
+  const durationRefs = {};
+  const phaseRefs = {};
+
+  // Transition demo state.
+  const demoClockEls = ClockView.createClockElements();
+  dom.demoClockMount.appendChild(demoClockEls.wrapper);
+  const demo = {
+    open: false,
+    paused: false,
+    rafId: null,
+    lastFrameMs: 0,
+    elapsedMs: 0,
+    totalDemoMs: 16000,
+    segments: [],
+    activeIndex: -1,
+    stepFills: []
+  };
+
+  function populateTimezones(selectedTz) {
+    const detected = Schema.detectTimeZone();
+    const tzSet = new Set(Schema.COMMON_TIMEZONES);
+    tzSet.add(detected);
+    if (selectedTz && Schema.isValidTimeZone(selectedTz)) {
+      tzSet.add(selectedTz);
+    }
+    const list = Array.from(tzSet).sort((a, b) => a.localeCompare(b));
+    dom.inputTimezone.innerHTML = '';
+    for (const tz of list) {
+      const opt = document.createElement('option');
+      opt.value = tz;
+      opt.textContent = tz === detected ? `${tz} (This device)` : tz;
+      dom.inputTimezone.appendChild(opt);
+    }
+    dom.inputTimezone.value = selectedTz && tzSet.has(selectedTz) ? selectedTz : detected;
+  }
+
+  function buildDynamicSections() {
+    dom.previewGrid.innerHTML = '';
+    dom.durationGrid.innerHTML = '';
+    dom.phasesGrid.innerHTML = '';
+
+    for (const id of Schema.PHASE_IDS) {
+      const meta = Schema.PHASE_META[id];
+
+      // 1. Live Preview Card
+      const previewBtn = document.createElement('button');
+      previewBtn.type = 'button';
+      previewBtn.className = 'preview-item';
+      previewBtn.setAttribute('aria-label', `Edit ${meta.label} phase settings`);
+
+      const screen = document.createElement('div');
+      screen.className = 'preview-screen';
+      const clockEls = ClockView.createClockElements();
+      screen.appendChild(clockEls.wrapper);
+
+      const caption = document.createElement('div');
+      caption.className = 'preview-caption';
+      const labelRow = document.createElement('div');
+      labelRow.className = 'preview-label-row';
+      const labelText = document.createElement('span');
+      labelText.textContent = meta.label;
+      const durText = document.createElement('span');
+      durText.className = 'preview-meta';
+      labelRow.appendChild(labelText);
+      labelRow.appendChild(durText);
+      const clockMeta = document.createElement('div');
+      clockMeta.className = 'preview-meta';
+      caption.appendChild(labelRow);
+      caption.appendChild(clockMeta);
+
+      previewBtn.appendChild(screen);
+      previewBtn.appendChild(caption);
+      previewBtn.addEventListener('click', () => {
+        const card = document.getElementById(`phase-card-${id}`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      dom.previewGrid.appendChild(previewBtn);
+      previewRefs[id] = { screen, clockEls, durText, clockMeta };
+
+      // 2. Duration Stepper Row
+      const dRow = document.createElement('div');
+      dRow.className = 'duration-row';
+
+      const dInfo = document.createElement('div');
+      dInfo.className = 'duration-info';
+      const dDot = document.createElement('span');
+      dDot.className = 'swatch-dot';
+      const dTextWrap = document.createElement('div');
+      const dName = document.createElement('div');
+      dName.className = 'duration-name';
+      dName.textContent = meta.label;
+      const dHuman = document.createElement('div');
+      dHuman.className = 'duration-human';
+      dTextWrap.appendChild(dName);
+      dTextWrap.appendChild(dHuman);
+      dInfo.appendChild(dDot);
+      dInfo.appendChild(dTextWrap);
+
+      const stepper = document.createElement('div');
+      stepper.className = 'stepper';
+      const minusBtn = document.createElement('button');
+      minusBtn.type = 'button';
+      minusBtn.className = 'stepper-btn';
+      minusBtn.textContent = '−5';
+      minusBtn.setAttribute('aria-label', `Decrease ${meta.label} duration by 5 minutes`);
+
+      const numInput = document.createElement('input');
+      numInput.type = 'number';
+      numInput.className = 'stepper-input';
+      numInput.min = String(Schema.MIN_PHASE_MINUTES);
+      numInput.max = String(Schema.MAX_PHASE_MINUTES);
+      numInput.step = '1';
+      numInput.inputMode = 'numeric';
+      numInput.setAttribute('aria-label', `${meta.label} duration in minutes`);
+
+      const unit = document.createElement('span');
+      unit.className = 'stepper-unit';
+      unit.textContent = 'm';
+
+      const plusBtn = document.createElement('button');
+      plusBtn.type = 'button';
+      plusBtn.className = 'stepper-btn';
+      plusBtn.textContent = '+5';
+      plusBtn.setAttribute('aria-label', `Increase ${meta.label} duration by 5 minutes`);
+
+      minusBtn.addEventListener('click', () => adjustDuration(id, -5));
+      plusBtn.addEventListener('click', () => adjustDuration(id, 5));
+      numInput.addEventListener('input', () => {
+        const val = parseInt(numInput.value, 10);
+        if (Number.isFinite(val)) {
+          draftConfig.schedule.phases[id].durationMinutes = val;
+        } else {
+          draftConfig.schedule.phases[id].durationMinutes = NaN;
+        }
+        onDraftChanged();
+      });
+
+      stepper.appendChild(minusBtn);
+      stepper.appendChild(numInput);
+      stepper.appendChild(plusBtn);
+      stepper.appendChild(unit);
+
+      dRow.appendChild(dInfo);
+      dRow.appendChild(stepper);
+      dom.durationGrid.appendChild(dRow);
+      durationRefs[id] = { dot: dDot, human: dHuman, input: numInput };
+
+      // 3. Full Phase Customization Card
+      const card = document.createElement('article');
+      card.className = 'card phase-card';
+      card.id = `phase-card-${id}`;
+
+      const accent = document.createElement('div');
+      accent.className = 'phase-card-accent';
+      card.appendChild(accent);
+
+      const head = document.createElement('div');
+      head.className = 'phase-card-head';
+      const tGroup = document.createElement('div');
+      tGroup.className = 'phase-title-group';
+      const badge = document.createElement('span');
+      badge.className = 'phase-swatch-badge';
+      const tStack = document.createElement('div');
+      const title = document.createElement('h3');
+      title.className = 'phase-title';
+      title.textContent = `${meta.label} Phase`;
+      const meaning = document.createElement('p');
+      meaning.className = 'phase-meaning';
+      meaning.textContent = meta.meaning;
+      tStack.appendChild(title);
+      tStack.appendChild(meaning);
+      tGroup.appendChild(badge);
+      tGroup.appendChild(tStack);
+      const durPill = document.createElement('span');
+      durPill.className = 'pill pill-muted';
+      head.appendChild(tGroup);
+      head.appendChild(durPill);
+      card.appendChild(head);
+
+      // Background color subsection
+      const bgSection = document.createElement('div');
+      bgSection.className = 'subsection';
+      const bgTitle = document.createElement('p');
+      bgTitle.className = 'subsection-title';
+      bgTitle.textContent = 'Background Color';
+
+      const bgControl = document.createElement('div');
+      bgControl.className = 'color-control';
+      const bgPickerWrap = document.createElement('label');
+      bgPickerWrap.className = 'color-picker-wrap';
+      bgPickerWrap.setAttribute('aria-label', `${meta.label} background color picker`);
+      const bgPicker = document.createElement('input');
+      bgPicker.type = 'color';
+      bgPicker.className = 'color-picker-input';
+      bgPickerWrap.appendChild(bgPicker);
+
+      const bgHex = document.createElement('input');
+      bgHex.type = 'text';
+      bgHex.className = 'input hex-input';
+      bgHex.maxLength = 7;
+      bgHex.spellcheck = false;
+      bgHex.setAttribute('aria-label', `${meta.label} background HEX code`);
+
+      bgControl.appendChild(bgPickerWrap);
+      bgControl.appendChild(bgHex);
+
+      const bgPresetsWrap = document.createElement('div');
+      bgPresetsWrap.className = 'preset-row';
+      const bgPresetBtns = meta.presets.map((hex) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'preset-dot';
+        dot.style.backgroundColor = hex;
+        dot.title = hex;
+        dot.setAttribute('aria-label', `Set ${meta.label} background to ${hex}`);
+        dot.addEventListener('click', () => {
+          draftConfig.schedule.phases[id].backgroundColor = hex;
+          bgPicker.value = hex;
+          bgHex.value = hex;
+          bgHex.classList.remove('is-invalid');
+          onDraftChanged();
+        });
+        bgPresetsWrap.appendChild(dot);
+        return { hex, el: dot };
+      });
+
+      bgPicker.addEventListener('input', () => {
+        const norm = Schema.normalizeHex(bgPicker.value);
+        if (norm) {
+          draftConfig.schedule.phases[id].backgroundColor = norm;
+          bgHex.value = norm;
+          bgHex.classList.remove('is-invalid');
+          onDraftChanged();
+        }
+      });
+
+      bgHex.addEventListener('input', () => {
+        const norm = Schema.normalizeHex(bgHex.value);
+        if (norm) {
+          draftConfig.schedule.phases[id].backgroundColor = norm;
+          bgPicker.value = norm;
+          bgHex.classList.remove('is-invalid');
+          onDraftChanged();
+        } else {
+          bgHex.classList.add('is-invalid');
+        }
+      });
+      bgHex.addEventListener('blur', () => {
+        const norm = Schema.normalizeHex(bgHex.value);
+        if (norm) {
+          bgHex.value = norm;
+          bgHex.classList.remove('is-invalid');
+        } else {
+          bgHex.value = draftConfig.schedule.phases[id].backgroundColor;
+          bgHex.classList.remove('is-invalid');
+        }
+      });
+
+      bgSection.appendChild(bgTitle);
+      bgSection.appendChild(bgControl);
+      bgSection.appendChild(bgPresetsWrap);
+      card.appendChild(bgSection);
+
+      // Clock Display subsection
+      const clockSection = document.createElement('div');
+      clockSection.className = 'subsection';
+      const clockTitle = document.createElement('p');
+      clockTitle.className = 'subsection-title';
+      clockTitle.textContent = 'Clock Display';
+
+      const enableRow = document.createElement('label');
+      enableRow.className = 'toggle-row';
+      enableRow.innerHTML = `
+        <span class="toggle-text">
+          <span class="toggle-label">Show clock</span>
+          <span class="toggle-desc">Display digital time during ${meta.label}</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" role="switch" id="clock-enabled-${id}">
+          <span class="switch-track"></span>
+        </span>
+      `;
+      const clockEnabled = enableRow.querySelector('input');
+
+      const details = document.createElement('div');
+      details.className = 'clock-details';
+
+      // Clock text color
+      const cColorField = document.createElement('div');
+      cColorField.className = 'field';
+      const cColorLabel = document.createElement('span');
+      cColorLabel.className = 'field-label';
+      cColorLabel.textContent = 'Clock text color';
+      const cColorControl = document.createElement('div');
+      cColorControl.className = 'color-control';
+      const cPickerWrap = document.createElement('label');
+      cPickerWrap.className = 'color-picker-wrap';
+      cPickerWrap.setAttribute('aria-label', `${meta.label} clock text color picker`);
+      const cPicker = document.createElement('input');
+      cPicker.type = 'color';
+      cPicker.className = 'color-picker-input';
+      cPickerWrap.appendChild(cPicker);
+      const cHex = document.createElement('input');
+      cHex.type = 'text';
+      cHex.className = 'input hex-input';
+      cHex.maxLength = 7;
+      cHex.spellcheck = false;
+      cHex.setAttribute('aria-label', `${meta.label} clock text HEX code`);
+
+      const cPresets = document.createElement('div');
+      cPresets.className = 'preset-row';
+      const cPresetBtns = CLOCK_PRESETS.map((hex) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'preset-dot';
+        dot.style.backgroundColor = hex;
+        dot.title = hex;
+        dot.setAttribute('aria-label', `Set ${meta.label} clock color to ${hex}`);
+        dot.addEventListener('click', () => {
+          draftConfig.schedule.phases[id].clock.color = hex;
+          cPicker.value = hex;
+          cHex.value = hex;
+          cHex.classList.remove('is-invalid');
+          onDraftChanged();
+        });
+        cPresets.appendChild(dot);
+        return { hex, el: dot };
+      });
+
+      cColorControl.appendChild(cPickerWrap);
+      cColorControl.appendChild(cHex);
+      cColorField.appendChild(cColorLabel);
+      cColorField.appendChild(cColorControl);
+      cColorField.appendChild(cPresets);
+
+      // Clock opacity slider
+      const opacityField = document.createElement('div');
+      opacityField.className = 'field';
+      const opacityLabel = document.createElement('label');
+      opacityLabel.className = 'field-label';
+      opacityLabel.htmlFor = `clock-opacity-${id}`;
+      opacityLabel.textContent = 'Clock brightness';
+      const sliderRow = document.createElement('div');
+      sliderRow.className = 'slider-row';
+      const opacitySlider = document.createElement('input');
+      opacitySlider.type = 'range';
+      opacitySlider.className = 'slider';
+      opacitySlider.id = `clock-opacity-${id}`;
+      opacitySlider.min = '10';
+      opacitySlider.max = '100';
+      opacitySlider.step = '1';
+      const opacityVal = document.createElement('span');
+      opacityVal.className = 'slider-val';
+      sliderRow.appendChild(opacitySlider);
+      sliderRow.appendChild(opacityVal);
+      opacityField.appendChild(opacityLabel);
+      opacityField.appendChild(sliderRow);
+
+      // Show seconds toggle
+      const secRow = document.createElement('label');
+      secRow.className = 'toggle-row';
+      secRow.innerHTML = `
+        <span class="toggle-text">
+          <span class="toggle-label">Show seconds</span>
+          <span class="toggle-desc">Include live seconds on the clock</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" role="switch" id="clock-seconds-${id}">
+          <span class="switch-track"></span>
+        </span>
+      `;
+      const showSeconds = secRow.querySelector('input');
+
+      const contrastHint = document.createElement('div');
+      contrastHint.className = 'contrast-hint is-hidden';
+      contrastHint.textContent = 'Low contrast — consider a darker or brighter clock color for easier reading.';
+
+      clockEnabled.addEventListener('change', () => {
+        draftConfig.schedule.phases[id].clock.enabled = clockEnabled.checked;
+        onDraftChanged();
+      });
+
+      cPicker.addEventListener('input', () => {
+        const norm = Schema.normalizeHex(cPicker.value);
+        if (norm) {
+          draftConfig.schedule.phases[id].clock.color = norm;
+          cHex.value = norm;
+          cHex.classList.remove('is-invalid');
+          onDraftChanged();
+        }
+      });
+      cHex.addEventListener('input', () => {
+        const norm = Schema.normalizeHex(cHex.value);
+        if (norm) {
+          draftConfig.schedule.phases[id].clock.color = norm;
+          cPicker.value = norm;
+          cHex.classList.remove('is-invalid');
+          onDraftChanged();
+        } else {
+          cHex.classList.add('is-invalid');
+        }
+      });
+      cHex.addEventListener('blur', () => {
+        const norm = Schema.normalizeHex(cHex.value);
+        if (norm) {
+          cHex.value = norm;
+          cHex.classList.remove('is-invalid');
+        } else {
+          cHex.value = draftConfig.schedule.phases[id].clock.color;
+          cHex.classList.remove('is-invalid');
+        }
+      });
+
+      opacitySlider.addEventListener('input', () => {
+        const pct = Number(opacitySlider.value);
+        draftConfig.schedule.phases[id].clock.opacity = Math.round(pct) / 100;
+        opacityVal.textContent = `${Math.round(pct)}%`;
+        onDraftChanged();
+      });
+
+      showSeconds.addEventListener('change', () => {
+        draftConfig.schedule.phases[id].clock.showSeconds = showSeconds.checked;
+        onDraftChanged();
+      });
+
+      details.appendChild(cColorField);
+      details.appendChild(opacityField);
+      details.appendChild(secRow);
+      details.appendChild(contrastHint);
+
+      clockSection.appendChild(clockTitle);
+      clockSection.appendChild(enableRow);
+      clockSection.appendChild(details);
+      card.appendChild(clockSection);
+
+      dom.phasesGrid.appendChild(card);
+
+      phaseRefs[id] = {
+        accent,
+        badge,
+        durPill,
+        bgPickerWrap,
+        bgPicker,
+        bgHex,
+        bgPresetBtns,
+        clockEnabled,
+        details,
+        cPickerWrap,
+        cPicker,
+        cHex,
+        cPresetBtns,
+        opacitySlider,
+        opacityVal,
+        showSeconds,
+        contrastHint
+      };
+    }
+  }
+
+  function adjustDuration(phaseId, delta) {
+    const phase = draftConfig.schedule.phases[phaseId];
+    const current = Number.isFinite(phase.durationMinutes) ? phase.durationMinutes : Schema.PHASE_META[phaseId].defaultDuration;
+    let next = current + delta;
+    if (next < Schema.MIN_PHASE_MINUTES) next = Schema.MIN_PHASE_MINUTES;
+    if (next > Schema.MAX_PHASE_MINUTES) next = Schema.MAX_PHASE_MINUTES;
+    phase.durationMinutes = next;
+    durationRefs[phaseId].input.value = String(next);
+    onDraftChanged();
+  }
+
+  function syncFormFromDraft() {
+    dom.inputStartTime.value = draftConfig.schedule.startTime;
+    populateTimezones(draftConfig.timezone);
+
+    for (const id of Schema.PHASE_IDS) {
+      const p = draftConfig.schedule.phases[id];
+      const dRef = durationRefs[id];
+      const pRef = phaseRefs[id];
+
+      dRef.input.value = Number.isFinite(p.durationMinutes) ? String(p.durationMinutes) : '';
+      pRef.bgPicker.value = p.backgroundColor;
+      pRef.bgHex.value = p.backgroundColor;
+      pRef.bgHex.classList.remove('is-invalid');
+
+      pRef.clockEnabled.checked = Boolean(p.clock.enabled);
+      pRef.cPicker.value = p.clock.color;
+      pRef.cHex.value = p.clock.color;
+      pRef.cHex.classList.remove('is-invalid');
+
+      const pct = Math.round(p.clock.opacity * 100);
+      pRef.opacitySlider.value = String(pct);
+      pRef.opacityVal.textContent = `${pct}%`;
+      pRef.showSeconds.checked = Boolean(p.clock.showSeconds);
+    }
+
+    refreshLiveVisuals();
+  }
+
+  function isDirty() {
+    return Schema.computeSignature(draftConfig) !== Schema.computeSignature(savedConfig);
+  }
+
+  function chooseReadableText(bgHex) {
+    const whiteRatio = Schema.contrastRatio('#FFFFFF', bgHex);
+    const darkRatio = Schema.contrastRatio('#0F172A', bgHex);
+    return whiteRatio >= darkRatio ? '#FFFFFF' : '#0F172A';
+  }
+
+  function refreshTimeline() {
+    const nowMs = Date.now();
+    const tz = Schema.isValidTimeZone(draftConfig.timezone) ? draftConfig.timezone : Schema.detectTimeZone();
+    dom.startTimeEcho.textContent = Schedule.formatStartTime12h(draftConfig.schedule.startTime);
+    dom.timezoneNowEcho.textContent = `Now ${Schedule.formatTimeShort(nowMs, tz)}`;
+
+    const safeConfig = Schema.clone(draftConfig);
+    let total = 0;
+    for (const id of Schema.PHASE_IDS) {
+      const rawDur = safeConfig.schedule.phases[id].durationMinutes;
+      const clamped = Number.isInteger(rawDur) && rawDur >= 1 ? Math.min(rawDur, 1440) : 1;
+      safeConfig.schedule.phases[id].durationMinutes = clamped;
+      total += Number.isFinite(rawDur) ? Math.max(0, rawDur) : 0;
+    }
+
+    dom.totalDurationPill.textContent = `${Schedule.formatDuration(total)} total`;
+    dom.totalDurationPill.className = total > Schema.MAX_CYCLE_MINUTES ? 'pill pill-err' : 'pill pill-muted';
+
+    const timeline = Schedule.getTodayTimeline(safeConfig, nowMs);
+
+    dom.timelineBar.innerHTML = '';
+    dom.timelineLegend.innerHTML = '';
+
+    for (const seg of timeline.segments) {
+      const actualDur = draftConfig.schedule.phases[seg.phaseId].durationMinutes;
+      const barSeg = document.createElement('div');
+      barSeg.className = 'timeline-seg';
+      barSeg.style.flexGrow = String(Math.max(1, seg.durationMinutes));
+      barSeg.style.backgroundColor = seg.phase.backgroundColor;
+      barSeg.style.color = chooseReadableText(seg.phase.backgroundColor);
+
+      const n = document.createElement('span');
+      n.className = 'timeline-seg-name';
+      n.textContent = seg.phase.label;
+      const d = document.createElement('span');
+      d.className = 'timeline-seg-dur';
+      d.textContent = Number.isFinite(actualDur) && actualDur >= 1 ? Schedule.formatDuration(actualDur) : '—';
+      barSeg.appendChild(n);
+      barSeg.appendChild(d);
+      dom.timelineBar.appendChild(barSeg);
+
+      const leg = document.createElement('div');
+      leg.className = 'timeline-leg';
+      const legLeft = document.createElement('div');
+      legLeft.className = 'timeline-leg-left';
+      const dot = document.createElement('span');
+      dot.className = 'swatch-dot';
+      dot.style.backgroundColor = seg.phase.backgroundColor;
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = seg.phase.label;
+      legLeft.appendChild(dot);
+      legLeft.appendChild(nameSpan);
+
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'timeline-leg-time';
+      const startSuffix = seg.startsNextDay ? ' (+1d)' : '';
+      const endSuffix = seg.endsNextDay ? ' (+1d)' : '';
+      timeSpan.textContent = `${seg.startLabel}${startSuffix} – ${seg.endLabel}${endSuffix}`;
+
+      leg.appendChild(legLeft);
+      leg.appendChild(timeSpan);
+      dom.timelineLegend.appendChild(leg);
+    }
+
+    const lastPhase = timeline.segments[timeline.segments.length - 1].phase;
+    if (total > Schema.MAX_CYCLE_MINUTES) {
+      dom.timelineNote.textContent = `Total duration exceeds 24 hours (${total} min). Reduce one or more phases to fit inside a daily cycle.`;
+    } else if (timeline.remainsInFinalPhaseUntilNextStart) {
+      dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display stays on ${lastPhase.label} until the next ${timeline.nextStartLabel} cycle.`;
+    } else {
+      dom.timelineNote.textContent = `This cycle spans a full 24 hours, restarting immediately at ${timeline.nextStartLabel}.`;
+    }
+  }
+
+  function refreshLivePreviewsAndCards() {
+    const nowMs = Date.now();
+    const tz = Schema.isValidTimeZone(draftConfig.timezone) ? draftConfig.timezone : Schema.detectTimeZone();
+
+    for (const id of Schema.PHASE_IDS) {
+      const p = draftConfig.schedule.phases[id];
+      const pr = previewRefs[id];
+      const dr = durationRefs[id];
+      const cr = phaseRefs[id];
+
+      // Preview card
+      pr.screen.style.backgroundColor = p.backgroundColor;
+      pr.clockEls.wrapper.classList.toggle('has-seconds', Boolean(p.clock.enabled && p.clock.showSeconds));
+      ClockView.applyClockState(pr.clockEls, p.clock, nowMs, tz);
+      pr.durText.textContent = Number.isFinite(p.durationMinutes) && p.durationMinutes >= 1
+        ? Schedule.formatDuration(p.durationMinutes)
+        : '—';
+      pr.clockMeta.textContent = p.clock.enabled
+        ? `Clock ${Math.round(p.clock.opacity * 100)}%${p.clock.showSeconds ? ' · sec' : ''}`
+        : 'No clock';
+
+      // Duration row
+      dr.dot.style.backgroundColor = p.backgroundColor;
+      const isDurValid = Number.isInteger(p.durationMinutes) && p.durationMinutes >= Schema.MIN_PHASE_MINUTES && p.durationMinutes <= Schema.MAX_PHASE_MINUTES;
+      dr.input.classList.toggle('is-invalid', !isDurValid);
+      dr.human.textContent = isDurValid ? Schedule.formatDuration(p.durationMinutes) : 'Enter 1–1440 min';
+
+      // Phase card styling
+      cr.accent.style.backgroundColor = p.backgroundColor;
+      cr.badge.style.backgroundColor = p.backgroundColor;
+      cr.durPill.textContent = isDurValid ? Schedule.formatDuration(p.durationMinutes) : 'Invalid';
+      cr.bgPickerWrap.style.backgroundColor = p.backgroundColor;
+      cr.cPickerWrap.style.backgroundColor = p.clock.color;
+
+      cr.bgPresetBtns.forEach(({ hex, el }) => {
+        el.classList.toggle('is-active', hex.toUpperCase() === p.backgroundColor.toUpperCase());
+      });
+      cr.cPresetBtns.forEach(({ hex, el }) => {
+        el.classList.toggle('is-active', hex.toUpperCase() === p.clock.color.toUpperCase());
+      });
+
+      cr.details.classList.toggle('is-disabled', !p.clock.enabled);
+      cr.opacityVal.textContent = `${Math.round(p.clock.opacity * 100)}%`;
+
+      // Helpful contrast warning only when clock is enabled and blended text is faint.
+      if (p.clock.enabled) {
+        const blended = Schema.blendOverHex(p.clock.color, p.clock.opacity, p.backgroundColor);
+        const ratio = Schema.contrastRatio(blended, p.backgroundColor);
+        cr.contrastHint.classList.toggle('is-hidden', ratio >= 2.1);
+      } else {
+        cr.contrastHint.classList.add('is-hidden');
+      }
+    }
+  }
+
+  function refreshSaveUi() {
+    const validation = Schema.validateConfig(draftConfig);
+    const dirty = isDirty();
+    const readOnly = syncTarget.mode === 'sheet-csv';
+
+    if (!validation.valid && dirty) {
+      dom.errorBanner.classList.remove('is-hidden');
+      dom.errorBannerTitle.textContent = 'Check your settings';
+      dom.errorBannerBody.textContent = validation.errors[0];
+    } else if (lastSaveError) {
+      dom.errorBanner.classList.remove('is-hidden');
+      dom.errorBannerTitle.textContent = 'Could not save changes';
+      dom.errorBannerBody.textContent = lastSaveError;
+    } else {
+      dom.errorBanner.classList.add('is-hidden');
+    }
+
+    // Header pill
+    if (isSaving) {
+      dom.headerStatePill.className = 'pill pill-muted';
+      dom.headerStatePill.textContent = 'Saving…';
+    } else if (dirty) {
+      dom.headerStatePill.className = 'pill pill-warn';
+      dom.headerStatePill.textContent = 'Unsaved changes';
+    } else {
+      dom.headerStatePill.className = 'pill pill-ok';
+      dom.headerStatePill.textContent = 'Saved';
+    }
+
+    // Bottom bar status
+    dom.saveStatus.className = 'save-status';
+    if (isSaving) {
+      dom.saveStatusText.textContent = 'Saving changes…';
+    } else if (lastSaveError) {
+      dom.saveStatus.classList.add('is-error');
+      dom.saveStatusText.textContent = 'Save failed';
+    } else if (!validation.valid) {
+      dom.saveStatus.classList.add('is-error');
+      dom.saveStatusText.textContent = 'Fix invalid settings';
+    } else if (dirty) {
+      dom.saveStatus.classList.add('is-dirty');
+      dom.saveStatusText.textContent = 'Unsaved changes';
+    } else if (lastSavedTimeStr) {
+      dom.saveStatus.classList.add('is-saved');
+      dom.saveStatusText.textContent = `Saved at ${lastSavedTimeStr}`;
+    } else {
+      dom.saveStatusText.textContent = 'All changes saved';
+    }
+
+    dom.btnDiscard.style.display = dirty && !isSaving ? 'inline-flex' : 'none';
+    dom.applySpinner.classList.toggle('is-hidden', !isSaving);
+    dom.applyLabel.textContent = isSaving ? 'Saving…' : 'Apply Changes';
+    dom.btnApply.disabled = isSaving || !dirty || !validation.valid || readOnly;
+    if (readOnly) {
+      dom.btnApply.title = 'Read-only spreadsheet connection — configure Apps Script URL to save remotely.';
+    } else {
+      dom.btnApply.title = '';
+    }
+  }
+
+  function refreshLiveVisuals() {
+    refreshTimeline();
+    refreshLivePreviewsAndCards();
+    refreshSaveUi();
+  }
+
+  function onDraftChanged() {
+    lastSaveError = '';
+    refreshLiveVisuals();
+  }
+
+  function refreshConnectionUi() {
+    syncTarget = Sync.getSyncTarget();
+    dom.openDisplayLink.href = Sync.buildDisplayUrl(window.location.href, syncTarget);
+
+    let pillText = 'Local Mode';
+    let pillClass = 'pill pill-muted';
+    if (syncTarget.mode === 'apps-script') {
+      pillText = 'Google Sheet';
+      pillClass = 'pill pill-ok';
+    } else if (syncTarget.mode === 'sheet-csv') {
+      pillText = 'Read-only Sheet';
+      pillClass = 'pill pill-warn';
+    }
+
+    dom.headerModePill.className = pillClass;
+    dom.headerModePill.textContent = pillText;
+    dom.syncCardPill.className = pillClass;
+    dom.syncCardPill.textContent = pillText;
+    dom.localModeBanner.classList.toggle('is-hidden', syncTarget.mode !== 'local');
+
+    dom.inputEndpointUrl.value = syncTarget.endpointUrl || '';
+    dom.inputReadonlyUrl.value =
+      syncTarget.readUrl && syncTarget.readUrl !== syncTarget.endpointUrl
+        ? syncTarget.readUrl
+        : '';
+
+    const rev = savedConfig.revision || 0;
+    const updatedLabel = savedConfig.updatedAt
+      ? new Date(savedConfig.updatedAt).toLocaleString()
+      : 'Not saved remotely yet';
+    dom.syncMetaInfo.textContent = `Source: ${syncTarget.source} · Revision: ${rev} · Last updated: ${updatedLabel}`;
+    refreshSaveUi();
+  }
+
+  function showSyncFeedback(kind, message) {
+    dom.syncFeedback.className = `inline-feedback is-${kind}`;
+    dom.syncFeedback.textContent = message;
+  }
+
+  function clearSyncFeedback() {
+    dom.syncFeedback.className = 'inline-feedback is-hidden';
+    dom.syncFeedback.textContent = '';
+  }
+
+  async function loadConfigFromSource(replaceDraft = true) {
+    const res = await Sync.fetchRemoteConfig(syncTarget);
+    if (res.ok && res.config) {
+      savedConfig = res.config;
+      baseRevision = Number(res.config.revision) || 0;
+      if (replaceDraft) {
+        draftConfig = Schema.clone(savedConfig);
+        syncFormFromDraft();
+      }
+      lastSaveError = '';
+      dom.conflictBanner.classList.add('is-hidden');
+      conflictLatest = null;
+      refreshConnectionUi();
+      return { ok: true };
+    }
+
+    // Fall back to cached or default config without losing usability.
+    const cached = Sync.loadCachedDisplayConfig();
+    if (cached && replaceDraft) {
+      savedConfig = cached;
+      baseRevision = Number(cached.revision) || 0;
+      draftConfig = Schema.clone(savedConfig);
+      syncFormFromDraft();
+    }
+    lastSaveError = res.message || 'Could not load current configuration from the spreadsheet.';
+    refreshConnectionUi();
+    return { ok: false, message: lastSaveError };
+  }
+
+  async function applyChanges(forceOverwrite = false) {
+    const validation = Schema.validateConfig(draftConfig);
+    if (!validation.valid) {
+      lastSaveError = validation.errors[0];
+      refreshSaveUi();
+      return;
+    }
+
+    isSaving = true;
+    lastSaveError = '';
+    dom.conflictBanner.classList.add('is-hidden');
+    refreshSaveUi();
+
+    const result = await Sync.saveRemoteConfig(validation.config, {
+      target: syncTarget,
+      expectedRevision: forceOverwrite ? undefined : baseRevision,
+      force: forceOverwrite
+    });
+
+    isSaving = false;
+
+    if (result.ok && result.config) {
+      savedConfig = result.config;
+      draftConfig = Schema.clone(result.config);
+      baseRevision = Number(result.config.revision) || 0;
+      conflictLatest = null;
+      lastSavedTimeStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      syncFormFromDraft();
+      refreshConnectionUi();
+      return;
+    }
+
+    if (result.error === 'conflict') {
+      conflictLatest = result.latest || null;
+      dom.conflictBanner.classList.remove('is-hidden');
+      dom.conflictBannerBody.textContent = conflictLatest
+        ? `Another device saved revision ${conflictLatest.revision}. Load the latest settings or overwrite with yours.`
+        : 'Another device saved newer settings while you were editing.';
+      refreshSaveUi();
+      return;
+    }
+
+    lastSaveError = result.message || 'Saving failed. Please try again.';
+    refreshSaveUi();
+  }
+
+  function schedulePreviewClockTick() {
+    if (previewTickTimer !== null) {
+      clearTimeout(previewTickTimer);
+      previewTickTimer = null;
+    }
+    const nowMs = Date.now();
+    const tz = Schema.isValidTimeZone(draftConfig.timezone) ? draftConfig.timezone : Schema.detectTimeZone();
+    let needsSeconds = false;
+
+    for (const id of Schema.PHASE_IDS) {
+      const p = draftConfig.schedule.phases[id];
+      const pr = previewRefs[id];
+      if (p.clock.enabled && p.clock.showSeconds) needsSeconds = true;
+      ClockView.applyClockState(pr.clockEls, p.clock, nowMs, tz);
+    }
+
+    if (demo.open && demo.activeIndex >= 0) {
+      const seg = demo.segments[demo.activeIndex];
+      if (seg) {
+        if (seg.phase.clock.enabled && seg.phase.clock.showSeconds) needsSeconds = true;
+        ClockView.applyClockState(demoClockEls, seg.phase.clock, nowMs, tz);
+      }
+    }
+
+    dom.timezoneNowEcho.textContent = `Now ${Schedule.formatTimeShort(nowMs, tz)}`;
+
+    const delay = needsSeconds ? (1000 - (nowMs % 1000) + 20) : (60000 - (nowMs % 60000) + 50);
+    previewTickTimer = setTimeout(schedulePreviewClockTick, delay);
+  }
+
+  // Transition Demo (completely isolated from saved config and live display)
+  function buildDemoSegments() {
+    const ordered = Schema.getOrderedPhases(draftConfig).map((p) => Schema.clone(p));
+    // Scale proportionally to user durations inside a ~16s demo, with 3.0s–8.0s bounds per phase.
+    const targetTotalMs = 16000;
+    const minMs = 3000;
+    const maxMs = 8000;
+    const rawTotalMin = ordered.reduce((sum, p) => sum + Math.max(1, Number(p.durationMinutes) || 1), 0);
+
+    const rawDurs = ordered.map((p) => {
+      const weight = Math.max(1, Number(p.durationMinutes) || 1) / rawTotalMin;
+      return Math.max(minMs, Math.min(maxMs, Math.round(weight * targetTotalMs)));
+    });
+
+    let cursor = 0;
+    const segments = ordered.map((phase, idx) => {
+      const durMs = rawDurs[idx];
+      const seg = {
+        index: idx,
+        phase,
+        startMs: cursor,
+        endMs: cursor + durMs,
+        durationMs: durMs
+      };
+      cursor += durMs;
+      return seg;
+    });
+
+    return { segments, totalDemoMs: cursor };
+  }
+
+  function applyDemoPhase(index, instant) {
+    const seg = demo.segments[index];
+    if (!seg) return;
+    const tz = Schema.isValidTimeZone(draftConfig.timezone) ? draftConfig.timezone : Schema.detectTimeZone();
+    if (instant) {
+      dom.demoOverlay.classList.add('no-transition');
+    }
+    dom.demoOverlay.style.backgroundColor = seg.phase.backgroundColor;
+    demoClockEls.wrapper.classList.toggle('has-seconds', Boolean(seg.phase.clock.enabled && seg.phase.clock.showSeconds));
+    ClockView.applyClockState(demoClockEls, seg.phase.clock, Date.now(), tz);
+    if (instant) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          dom.demoOverlay.classList.remove('no-transition');
+        });
+      });
+    }
+    const secLabel = (seg.durationMs / 1000).toFixed(1).replace(/\.0$/, '');
+    dom.demoPhaseLabel.textContent = `${seg.phase.label} Phase`;
+    dom.demoTimingLabel.textContent = `${Schedule.formatDuration(seg.phase.durationMinutes)} → ${secLabel}s demo`;
+    demo.activeIndex = index;
+  }
+
+  function updateDemoProgress() {
+    for (let i = 0; i < demo.segments.length; i += 1) {
+      const seg = demo.segments[i];
+      let pct = 0;
+      if (demo.elapsedMs >= seg.endMs) {
+        pct = 100;
+      } else if (demo.elapsedMs > seg.startMs) {
+        pct = ((demo.elapsedMs - seg.startMs) / seg.durationMs) * 100;
+      }
+      if (demo.stepFills[i]) {
+        demo.stepFills[i].style.width = `${pct.toFixed(1)}%`;
+      }
+    }
+  }
+
+  function demoFrame(ts) {
+    if (!demo.open) return;
+    if (!demo.lastFrameMs) demo.lastFrameMs = ts;
+    const dt = Math.min(250, ts - demo.lastFrameMs);
+    demo.lastFrameMs = ts;
+
+    if (!demo.paused) {
+      demo.elapsedMs += dt;
+      if (demo.elapsedMs >= demo.totalDemoMs) {
+        demo.elapsedMs = demo.totalDemoMs;
+        demo.paused = true;
+        dom.demoBtnToggle.textContent = 'Replay';
+      }
+    }
+
+    let nextIdx = demo.segments.length - 1;
+    for (let i = 0; i < demo.segments.length; i += 1) {
+      if (demo.elapsedMs < demo.segments[i].endMs) {
+        nextIdx = i;
+        break;
+      }
+    }
+    if (nextIdx !== demo.activeIndex) {
+      applyDemoPhase(nextIdx, false);
+    }
+
+    updateDemoProgress();
+    demo.rafId = requestAnimationFrame(demoFrame);
+  }
+
+  function openDemo() {
+    const built = buildDemoSegments();
+    demo.segments = built.segments;
+    demo.totalDemoMs = built.totalDemoMs;
+    demo.elapsedMs = 0;
+    demo.paused = false;
+    demo.lastFrameMs = 0;
+    demo.activeIndex = -1;
+    demo.open = true;
+
+    dom.demoProgressTrack.innerHTML = '';
+    demo.stepFills = demo.segments.map((seg) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'demo-step';
+      btn.style.flexGrow = String(seg.durationMs);
+      btn.setAttribute('aria-label', `Jump to ${seg.phase.label} phase`);
+      const label = document.createElement('span');
+      label.textContent = seg.phase.label;
+      const bar = document.createElement('span');
+      bar.className = 'demo-step-bar';
+      const fill = document.createElement('span');
+      fill.className = 'demo-step-fill';
+      fill.style.backgroundColor = '#FFFFFF';
+      bar.appendChild(fill);
+      btn.appendChild(bar);
+      btn.appendChild(label);
+      btn.addEventListener('click', () => {
+        demo.elapsedMs = seg.startMs;
+        applyDemoPhase(seg.index, false);
+        updateDemoProgress();
+      });
+      dom.demoProgressTrack.appendChild(btn);
+      return fill;
+    });
+
+    dom.demoBtnToggle.textContent = 'Pause';
+    dom.demoOverlay.classList.remove('is-hidden');
+    document.body.style.overflow = 'hidden';
+    applyDemoPhase(0, true);
+    updateDemoProgress();
+    schedulePreviewClockTick();
+    if (demo.rafId) cancelAnimationFrame(demo.rafId);
+    demo.rafId = requestAnimationFrame(demoFrame);
+  }
+
+  function closeDemo() {
+    demo.open = false;
+    if (demo.rafId) {
+      cancelAnimationFrame(demo.rafId);
+      demo.rafId = null;
+    }
+    dom.demoOverlay.classList.add('is-hidden');
+    document.body.style.overflow = '';
+  }
+
+  function restartDemo() {
+    demo.elapsedMs = 0;
+    demo.paused = false;
+    demo.lastFrameMs = 0;
+    dom.demoBtnToggle.textContent = 'Pause';
+    applyDemoPhase(0, true);
+    updateDemoProgress();
+  }
+
+  // Event listeners
+  dom.inputStartTime.addEventListener('input', () => {
+    const norm = Schema.normalizeTimeHHMM(dom.inputStartTime.value);
+    if (norm) {
+      draftConfig.schedule.startTime = norm;
+      dom.inputStartTime.classList.remove('is-invalid');
+      onDraftChanged();
+    } else {
+      dom.inputStartTime.classList.add('is-invalid');
+    }
+  });
+
+  dom.inputTimezone.addEventListener('change', () => {
+    if (Schema.isValidTimeZone(dom.inputTimezone.value)) {
+      draftConfig.timezone = dom.inputTimezone.value;
+      onDraftChanged();
+      schedulePreviewClockTick();
+    }
+  });
+
+  dom.btnApply.addEventListener('click', () => applyChanges(false));
+  dom.btnDiscard.addEventListener('click', () => {
+    draftConfig = Schema.clone(savedConfig);
+    lastSaveError = '';
+    dom.conflictBanner.classList.add('is-hidden');
+    syncFormFromDraft();
+  });
+
+  dom.conflictLoadLatest.addEventListener('click', async () => {
+    if (conflictLatest) {
+      savedConfig = conflictLatest;
+      draftConfig = Schema.clone(conflictLatest);
+      baseRevision = Number(conflictLatest.revision) || 0;
+      conflictLatest = null;
+      dom.conflictBanner.classList.add('is-hidden');
+      syncFormFromDraft();
+      refreshConnectionUi();
+    } else {
+      await loadConfigFromSource(true);
+    }
+  });
+
+  dom.conflictOverwrite.addEventListener('click', async () => {
+    await applyChanges(true);
+  });
+
+  dom.btnPlayDemo.addEventListener('click', openDemo);
+  dom.demoBtnToggle.addEventListener('click', () => {
+    if (demo.elapsedMs >= demo.totalDemoMs) {
+      restartDemo();
+      return;
+    }
+    demo.paused = !demo.paused;
+    demo.lastFrameMs = 0;
+    dom.demoBtnToggle.textContent = demo.paused ? 'Resume' : 'Pause';
+  });
+  dom.demoBtnRestart.addEventListener('click', restartDemo);
+  dom.demoBtnExit.addEventListener('click', closeDemo);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && demo.open) closeDemo();
+  });
+
+  // Connection settings controls
+  dom.btnSaveSync.addEventListener('click', async () => {
+    clearSyncFeedback();
+    try {
+      const endpointVal = dom.inputEndpointUrl.value.trim();
+      const readVal = dom.inputReadonlyUrl.value.trim();
+      if (!endpointVal && !readVal) {
+        Sync.clearOverride();
+      } else {
+        Sync.saveOverride(endpointVal, readVal);
+      }
+      refreshConnectionUi();
+      const res = await loadConfigFromSource(true);
+      if (res.ok) {
+        showSyncFeedback(syncTarget.writable ? 'ok' : 'warn', `Saved connection: ${syncTarget.label}.`);
+      } else {
+        showSyncFeedback('err', res.message);
+      }
+    } catch (err) {
+      showSyncFeedback('err', err.message || 'Invalid URL.');
+    }
+  });
+
+  dom.btnTestSync.addEventListener('click', async () => {
+    showSyncFeedback('warn', 'Testing connection…');
+    const res = await Sync.testConnection(
+      dom.inputEndpointUrl.value.trim(),
+      dom.inputReadonlyUrl.value.trim()
+    );
+    if (res.ok) {
+      showSyncFeedback(res.writable ? 'ok' : 'warn', res.message);
+    } else {
+      showSyncFeedback('err', res.message || 'Connection failed.');
+    }
+  });
+
+  dom.btnResetSync.addEventListener('click', async () => {
+    Sync.clearOverride();
+    clearSyncFeedback();
+    refreshConnectionUi();
+    await loadConfigFromSource(true);
+    showSyncFeedback('ok', 'Reset connection to repository default.');
+  });
+
+  dom.btnCopyDisplayUrl.addEventListener('click', async () => {
+    const url = Sync.buildDisplayUrl(window.location.href, syncTarget);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        showSyncFeedback('ok', 'Copied Display Mode link to clipboard.');
+      } else {
+        window.prompt('Copy this Display Mode URL:', url);
+      }
+    } catch (_) {
+      window.prompt('Copy this Display Mode URL:', url);
+    }
+  });
+
+  dom.btnReloadRemote.addEventListener('click', async () => {
+    showSyncFeedback('warn', 'Refreshing from spreadsheet…');
+    const res = await loadConfigFromSource(true);
+    if (res.ok) {
+      showSyncFeedback('ok', `Loaded revision ${savedConfig.revision || 0}.`);
+    } else {
+      showSyncFeedback('err', res.message);
+    }
+  });
+
+  dom.btnExportCsv.addEventListener('click', () => {
+    const csv = Schema.configToCsv(draftConfig);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ready-to-wake-config.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showSyncFeedback('ok', 'Downloaded ready-to-wake-config.csv (Excel & Google Sheets compatible).');
+  });
+
+  dom.btnResetDefaults.addEventListener('click', () => {
+    const defaults = Schema.createDefaultConfig(draftConfig.timezone);
+    defaults.revision = savedConfig.revision;
+    defaults.updatedAt = savedConfig.updatedAt;
+    draftConfig = defaults;
+    syncFormFromDraft();
+    showSyncFeedback('warn', 'Defaults loaded into editor. Click "Apply Changes" to save them.');
+  });
+
+  // Warn before accidentally closing tab with unsaved edits.
+  window.addEventListener('beforeunload', (e) => {
+    if (isDirty()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  // Sync changes between tabs in Local Mode.
+  window.addEventListener('storage', (e) => {
+    if (syncTarget.mode === 'local' && e.key === Sync.STORAGE_KEYS.localSheet && e.newValue && !isDirty()) {
+      loadConfigFromSource(true);
+    }
+  });
+
+  // Bootstrap
+  buildDynamicSections();
+  syncFormFromDraft();
+  refreshConnectionUi();
+  loadConfigFromSource(true).then(() => {
+    schedulePreviewClockTick();
+  });
+})();

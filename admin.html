@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>Ready to Wake — Parent Settings</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/admin.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="brand">
+        <img class="brand-icon" src="./assets/icon.svg" alt="Ready to Wake icon" width="34" height="34">
+        <div class="brand-text">
+          <span class="brand-title">Ready to Wake</span>
+          <div class="header-pills">
+            <span class="pill pill-muted" id="header-mode-pill">Loading…</span>
+            <span class="pill pill-ok" id="header-state-pill">Saved</span>
+          </div>
+        </div>
+      </div>
+      <a class="btn btn-secondary btn-sm" id="open-display-link" href="./index.html" target="_blank" rel="noopener">
+        <span class="header-open-label">Open Display</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <!-- Alerts for errors, conflicts, and local mode notice -->
+    <div class="banner banner-err is-hidden" id="error-banner" role="alert">
+      <span class="banner-title" id="error-banner-title">Could not save changes</span>
+      <span id="error-banner-body"></span>
+    </div>
+
+    <div class="banner banner-warn is-hidden" id="conflict-banner" role="alert">
+      <span class="banner-title">Newer settings found on the spreadsheet</span>
+      <span id="conflict-banner-body">Another device saved changes while you were editing. Your edits were not applied so nothing gets overwritten.</span>
+      <div class="banner-actions">
+        <button class="btn btn-secondary btn-sm" type="button" id="conflict-load-latest">Load Latest</button>
+        <button class="btn btn-dark btn-sm" type="button" id="conflict-overwrite">Overwrite Anyway</button>
+      </div>
+    </div>
+
+    <div class="banner banner-info is-hidden" id="local-mode-banner">
+      <span class="banner-title">Running in Local Mode</span>
+      <span>Changes apply immediately to this browser only. To control a separate bedroom phone remotely, connect your Google Sheet in <strong>Connection &amp; Sync</strong> below.</span>
+    </div>
+
+    <!-- Live Visual Previews -->
+    <section class="card" aria-labelledby="preview-heading">
+      <div class="card-header">
+        <div>
+          <h1 class="card-title" id="preview-heading">Live Preview</h1>
+          <p class="card-subtitle">Matches your current settings. Tap any phase to edit it.</p>
+        </div>
+        <div class="demo-cta-row">
+          <button class="btn btn-dark" type="button" id="btn-play-demo">
+            <span aria-hidden="true">▶</span>
+            Play Transition Demo
+          </button>
+        </div>
+      </div>
+
+      <div class="preview-grid" id="preview-grid"></div>
+    </section>
+
+    <!-- Schedule Settings -->
+    <section class="card" aria-labelledby="schedule-heading">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="schedule-heading">Schedule</h2>
+          <p class="card-subtitle">Set when the morning cycle starts and how long each phase lasts.</p>
+        </div>
+        <span class="pill pill-muted" id="total-duration-pill">3 hrs total</span>
+      </div>
+
+      <div class="schedule-top-grid">
+        <div class="field">
+          <label class="field-label" for="input-start-time">
+            <span>Start time</span>
+            <span class="field-hint" id="start-time-echo">6:00 AM</span>
+          </label>
+          <input class="input" type="time" id="input-start-time" value="06:00" step="60" required>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="input-timezone">
+            <span>Timezone</span>
+            <span class="field-hint" id="timezone-now-echo"></span>
+          </label>
+          <select class="select" id="input-timezone"></select>
+        </div>
+      </div>
+
+      <div class="timeline-box" aria-live="polite">
+        <div class="timeline-bar" id="timeline-bar"></div>
+        <div class="timeline-legend" id="timeline-legend"></div>
+        <p class="timeline-note" id="timeline-note"></p>
+      </div>
+
+      <div class="duration-grid" id="duration-grid"></div>
+    </section>
+
+    <h2 class="section-heading">Colors &amp; Clock Display</h2>
+    <section class="phases-grid" id="phases-grid" aria-label="Phase customization cards"></section>
+
+    <!-- Connection & Sync Settings -->
+    <details class="card settings-details" id="sync-details">
+      <summary class="settings-summary">
+        <span class="settings-summary-title">
+          Connection &amp; Sync
+          <span class="pill pill-muted" id="sync-card-pill">Local Mode</span>
+        </span>
+        <span class="settings-chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="settings-body">
+        <p class="help-text">
+          Connect a Google Sheet via <code>google-apps-script/Code.gs</code> Web App URL (ends in <code>/exec</code>) for anonymous remote read/write. You can also paste a published Google Sheet CSV URL for read-only syncing.
+        </p>
+
+        <div class="field">
+          <label class="field-label" for="input-endpoint-url">
+            <span>Sync Endpoint URL</span>
+            <span class="field-hint">Apps Script /exec or CSV URL</span>
+          </label>
+          <input class="input" type="url" id="input-endpoint-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="input-readonly-url">
+            <span>Optional Separate Read URL</span>
+            <span class="field-hint">Published Sheet CSV (advanced)</span>
+          </label>
+          <input class="input" type="url" id="input-readonly-url" placeholder="Leave blank to use the endpoint above" autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="inline-feedback is-hidden" id="sync-feedback" role="status"></div>
+
+        <div class="action-row">
+          <button class="btn btn-primary btn-sm" type="button" id="btn-save-sync">Save Connection</button>
+          <button class="btn btn-secondary btn-sm" type="button" id="btn-test-sync">Test Connection</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-reset-sync">Use Repo Default</button>
+        </div>
+
+        <div class="action-row" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
+          <button class="btn btn-secondary btn-sm" type="button" id="btn-copy-display-url">Copy Display Link</button>
+          <button class="btn btn-secondary btn-sm" type="button" id="btn-reload-remote">Reload from Sheet</button>
+          <button class="btn btn-secondary btn-sm" type="button" id="btn-export-csv">Export CSV</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-reset-defaults">Reset Defaults</button>
+        </div>
+
+        <p class="help-text" id="sync-meta-info"></p>
+      </div>
+    </details>
+  </main>
+
+  <!-- Sticky bottom Apply Changes bar -->
+  <footer class="save-bar" role="region" aria-label="Save changes">
+    <div class="save-bar-inner">
+      <div class="save-status" id="save-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="save-status-text" id="save-status-text">All changes saved</span>
+      </div>
+      <div class="save-actions">
+        <button class="btn btn-ghost btn-sm is-hidden" type="button" id="btn-discard" style="display: none;">Discard</button>
+        <button class="btn btn-primary" type="button" id="btn-apply" disabled>
+          <span class="spinner is-hidden" id="apply-spinner" aria-hidden="true"></span>
+          <span id="apply-label">Apply Changes</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Full-screen Transition Demo Overlay -->
+  <div class="demo-overlay is-hidden" id="demo-overlay" role="dialog" aria-modal="true" aria-label="Transition Demo Preview">
+    <div class="demo-badge">DEMO PREVIEW · Live bedroom display is unchanged</div>
+    <div id="demo-clock-mount"></div>
+    <div class="demo-dock">
+      <div class="demo-meta-row">
+        <span id="demo-phase-label">Red Phase</span>
+        <span id="demo-timing-label">Shortened preview</span>
+      </div>
+      <div class="demo-progress-track" id="demo-progress-track"></div>
+      <div class="demo-controls">
+        <button class="demo-btn" type="button" id="demo-btn-toggle">Pause</button>
+        <button class="demo-btn" type="button" id="demo-btn-restart">Restart</button>
+        <button class="demo-btn demo-btn-exit" type="button" id="demo-btn-exit">Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/config-source.js"></script>
+  <script src="./js/schema.js"></script>
+  <script src="./js/schedule.js"></script>
+  <script src="./js/sync.js"></script>
+  <script src="./js/clock-view.js"></script>
+  <script src="./js/admin.js"></script>
+</body>
+</html>

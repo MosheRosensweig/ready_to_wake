@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Ready to Wake">
+  <defs>
+    <clipPath id="squircle">
+      <rect width="512" height="512" rx="112" />
+    </clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <rect width="512" height="512" fill="url(#bg)" />
+    <circle cx="256" cy="256" r="158" fill="#1E293B" stroke="rgba(255,255,255,0.14)" stroke-width="10" />
+    <path d="M256 122 A134 134 0 0 1 372 189 L256 256 Z" fill="#D93636" />
+    <path d="M372 189 A134 134 0 0 1 372 323 L256 256 Z" fill="#F4D34F" />
+    <path d="M372 323 A134 134 0 1 1 256 122 L256 256 Z" fill="#38A852" />
+    <circle cx="256" cy="256" r="78" fill="#0F172A" />
+    <circle cx="256" cy="256" r="32" fill="#FFFFFF" opacity="0.95" />
+    <path d="M256 184 L256 206" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.85" />
+    <path d="M328 256 L306 256" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.85" />
+    <path d="M256 328 L256 306" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.85" />
+    <path d="M184 256 L206 256" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.85" />
+  </g>
+</svg>

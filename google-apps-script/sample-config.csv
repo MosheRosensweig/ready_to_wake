@@ -1,0 +1,31 @@
+key,value,type,description,updated_at
+version,1,number,Schema version,2026-12-27T21:00:00.000Z
+revision,1,number,Monotonic save counter for conflict protection,2026-12-27T21:00:00.000Z
+updatedAt,2026-12-27T21:00:00.000Z,string,Last configuration update (ISO 8601 UTC),2026-12-27T21:00:00.000Z
+timezone,America/New_York,string,IANA timezone for schedule evaluation,2026-12-27T21:00:00.000Z
+schedule.id,default,string,Active schedule identifier,2026-12-27T21:00:00.000Z
+schedule.startTime,06:00,string,Daily cycle start time (24h HH:MM),2026-12-27T21:00:00.000Z
+phase.red.label,Red,string,Display name for Red phase,2026-12-27T21:00:00.000Z
+phase.red.order,1,number,Sequence order for Red phase,2026-12-27T21:00:00.000Z
+phase.red.durationMinutes,30,number,Duration of Red phase in minutes,2026-12-27T21:00:00.000Z
+phase.red.backgroundColor,#D93636,string,Background HEX color for Red phase,2026-12-27T21:00:00.000Z
+phase.red.clock.enabled,false,boolean,Show clock during Red phase,2026-12-27T21:00:00.000Z
+phase.red.clock.color,#FFFFFF,string,Clock text HEX color during Red phase,2026-12-27T21:00:00.000Z
+phase.red.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Red phase,2026-12-27T21:00:00.000Z
+phase.red.clock.showSeconds,false,boolean,Show seconds during Red phase,2026-12-27T21:00:00.000Z
+phase.yellow.label,Yellow,string,Display name for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.order,2,number,Sequence order for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.durationMinutes,30,number,Duration of Yellow phase in minutes,2026-12-27T21:00:00.000Z
+phase.yellow.backgroundColor,#F4D34F,string,Background HEX color for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.clock.enabled,true,boolean,Show clock during Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.clock.color,#FFFFFF,string,Clock text HEX color during Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.clock.showSeconds,false,boolean,Show seconds during Yellow phase,2026-12-27T21:00:00.000Z
+phase.green.label,Green,string,Display name for Green phase,2026-12-27T21:00:00.000Z
+phase.green.order,3,number,Sequence order for Green phase,2026-12-27T21:00:00.000Z
+phase.green.durationMinutes,120,number,Duration of Green phase in minutes,2026-12-27T21:00:00.000Z
+phase.green.backgroundColor,#38A852,string,Background HEX color for Green phase,2026-12-27T21:00:00.000Z
+phase.green.clock.enabled,true,boolean,Show clock during Green phase,2026-12-27T21:00:00.000Z
+phase.green.clock.color,#FFFFFF,string,Clock text HEX color during Green phase,2026-12-27T21:00:00.000Z
+phase.green.clock.opacity,1,number,Clock opacity (0.1 to 1.0) during Green phase,2026-12-27T21:00:00.000Z
+phase.green.clock.showSeconds,false,boolean,Show seconds during Green phase,2026-12-27T21:00:00.000Z
