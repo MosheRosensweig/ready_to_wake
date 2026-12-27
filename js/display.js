@@ -10,10 +10,13 @@
 
   const stage = document.getElementById('display-stage');
   const syncGlowRing = document.getElementById('sync-glow-ring');
+  const fullscreenBtn = document.getElementById('btn-fullscreen');
+  const fullscreenBtnLabel = document.getElementById('fullscreen-btn-label');
   const metaThemeColor = document.getElementById('meta-theme-color');
   const clockEls = ClockView.createClockElements();
   stage.appendChild(clockEls.wrapper);
   let syncGlowTimerId = null;
+  let fullscreenHideTimerId = null;
 
   let syncTarget = Sync.getSyncTarget();
   let activeConfig = Sync.loadCachedDisplayConfig(syncTarget) || Schema.createDefaultConfig();
@@ -280,12 +283,94 @@
   });
   window.addEventListener('storage', handleStorageEvent);
 
+  // Tap-to-reveal Full Screen button (auto-fades after 5 seconds)
+  function isFullscreenSupported() {
+    const docEl = document.documentElement;
+    return Boolean(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
+  }
+
+  function isFullscreenActive() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function updateFullscreenButtonLabel() {
+    if (!fullscreenBtn || !fullscreenBtnLabel) return;
+    const active = isFullscreenActive();
+    fullscreenBtnLabel.textContent = active ? 'Exit Full Screen' : 'Full Screen';
+    fullscreenBtn.setAttribute('aria-label', active ? 'Exit full screen' : 'Enter full screen');
+  }
+
+  function hideFullscreenButton() {
+    if (fullscreenHideTimerId !== null) {
+      clearTimeout(fullscreenHideTimerId);
+      fullscreenHideTimerId = null;
+    }
+    if (fullscreenBtn) {
+      fullscreenBtn.classList.remove('is-visible');
+      fullscreenBtn.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function showFullscreenButton() {
+    if (!fullscreenBtn || !isFullscreenSupported()) {
+      return;
+    }
+    updateFullscreenButtonLabel();
+    fullscreenBtn.classList.add('is-visible');
+    fullscreenBtn.setAttribute('aria-hidden', 'false');
+    if (fullscreenHideTimerId !== null) {
+      clearTimeout(fullscreenHideTimerId);
+    }
+    fullscreenHideTimerId = setTimeout(hideFullscreenButton, 5000);
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (isFullscreenActive()) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      } else {
+        const docEl = document.documentElement;
+        if (docEl.requestFullscreen) {
+          await docEl.requestFullscreen({ navigationUI: 'hide' });
+        } else if (docEl.webkitRequestFullscreen) {
+          docEl.webkitRequestFullscreen();
+        }
+      }
+    } catch (_) {
+      // Gracefully ignore if browser blocks fullscreen.
+    } finally {
+      updateFullscreenButtonLabel();
+      hideFullscreenButton();
+    }
+  }
+
+  if (fullscreenBtn) {
+    fullscreenBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleFullscreen();
+    });
+    fullscreenBtn.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      requestWakeLock();
+    });
+  }
+
+  document.addEventListener('fullscreenchange', updateFullscreenButtonLabel);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenButtonLabel);
+
   // Some mobile browsers require a user gesture before allowing Wake Lock.
-  const silentGestureRetry = () => {
+  // Tapping the display stage also reveals the Full Screen button for 5 seconds.
+  stage.addEventListener('click', () => {
     requestWakeLock();
-  };
-  document.addEventListener('pointerdown', silentGestureRetry, { passive: true });
-  document.addEventListener('touchstart', silentGestureRetry, { passive: true });
+    showFullscreenButton();
+  });
+  document.addEventListener('touchstart', () => {
+    requestWakeLock();
+  }, { passive: true });
 
   // Bootstrap immediately with cached/default config, then fetch latest remotely.
   if (syncTarget.mode === 'local') {
