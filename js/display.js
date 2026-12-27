@@ -12,6 +12,8 @@
   const syncGlowRing = document.getElementById('sync-glow-ring');
   const fullscreenBtn = document.getElementById('btn-fullscreen');
   const fullscreenBtnLabel = document.getElementById('fullscreen-btn-label');
+  const fullscreenIconEnter = document.getElementById('fullscreen-icon-enter');
+  const fullscreenIconExit = document.getElementById('fullscreen-icon-exit');
   const metaThemeColor = document.getElementById('meta-theme-color');
   const clockEls = ClockView.createClockElements();
   stage.appendChild(clockEls.wrapper);
@@ -298,6 +300,8 @@
     const active = isFullscreenActive();
     fullscreenBtnLabel.textContent = active ? 'Exit Full Screen' : 'Full Screen';
     fullscreenBtn.setAttribute('aria-label', active ? 'Exit full screen' : 'Enter full screen');
+    if (fullscreenIconEnter) fullscreenIconEnter.style.display = active ? 'none' : 'block';
+    if (fullscreenIconExit) fullscreenIconExit.style.display = active ? 'block' : 'none';
   }
 
   function hideFullscreenButton() {
