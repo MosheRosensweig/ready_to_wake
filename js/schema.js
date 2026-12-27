@@ -587,6 +587,8 @@
     }));
     const standby = (config.schedule && config.schedule.standby) || DEFAULT_STANDBY;
     const sbClock = standby.clock || DEFAULT_STANDBY.clock;
+    const sbOpacity = Number(sbClock.opacity);
+    const sbScale = Number(sbClock.scale);
     return JSON.stringify({
       version: config.version,
       timezone: config.timezone,
@@ -598,10 +600,10 @@
         clock: {
           enabled: Boolean(sbClock.enabled),
           color: sbClock.color || DEFAULT_STANDBY.clock.color,
-          opacity: Math.round((Number(sbClock.opacity) || DEFAULT_STANDBY.clock.opacity) * 100) / 100,
+          opacity: Math.round((Number.isFinite(sbOpacity) ? sbOpacity : DEFAULT_STANDBY.clock.opacity) * 100) / 100,
           showSeconds: Boolean(sbClock.showSeconds),
           font: sbClock.font || DEFAULT_STANDBY.clock.font,
-          scale: Math.round((Number(sbClock.scale) || DEFAULT_STANDBY.clock.scale) * 100) / 100,
+          scale: Math.round((Number.isFinite(sbScale) ? sbScale : DEFAULT_STANDBY.clock.scale) * 100) / 100,
           style: sbClock.style || DEFAULT_STANDBY.clock.style,
           glow: sbClock.glow || DEFAULT_STANDBY.clock.glow
         }
@@ -740,11 +742,16 @@
         standby: {
           mode: map['schedule.standby.mode'],
           backgroundColor: map['schedule.standby.backgroundColor'],
-          clock: (
-            map['schedule.standby.clock.enabled'] !== undefined ||
-            map['schedule.standby.clock.color'] !== undefined ||
-            map['schedule.standby.clock.glow'] !== undefined
-          )
+          clock: [
+            'enabled',
+            'color',
+            'opacity',
+            'showSeconds',
+            'font',
+            'scale',
+            'style',
+            'glow'
+          ].some((k) => map[`schedule.standby.clock.${k}`] !== undefined)
             ? {
                 enabled: map['schedule.standby.clock.enabled'],
                 color: map['schedule.standby.clock.color'],

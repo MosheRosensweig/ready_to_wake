@@ -1762,7 +1762,7 @@
     }
 
     // Fall back to cached or default config without losing usability.
-    const cached = Sync.loadCachedDisplayConfig();
+    const cached = Sync.loadCachedDisplayConfig(syncTarget);
     if (cached && replaceDraft) {
       savedConfig = cached;
       baseRevision = Number(cached.revision) || 0;
@@ -2035,6 +2035,11 @@
       dom.inputStartTime.classList.add('is-invalid');
     }
   });
+  dom.inputStartTime.addEventListener('blur', () => {
+    const norm = Schema.normalizeTimeHHMM(dom.inputStartTime.value);
+    dom.inputStartTime.value = norm || draftConfig.schedule.startTime;
+    dom.inputStartTime.classList.remove('is-invalid');
+  });
 
   dom.inputTimezone.addEventListener('change', () => {
     if (Schema.isValidTimeZone(dom.inputTimezone.value)) {
@@ -2048,6 +2053,7 @@
   dom.btnDiscard.addEventListener('click', () => {
     draftConfig = Schema.clone(savedConfig);
     lastSaveError = '';
+    dom.inputStartTime.classList.remove('is-invalid');
     dom.conflictBanner.classList.add('is-hidden');
     syncFormFromDraft();
   });
@@ -2190,6 +2196,9 @@
     defaults.revision = savedConfig.revision;
     defaults.updatedAt = savedConfig.updatedAt;
     draftConfig = defaults;
+    lastSaveError = '';
+    dom.inputStartTime.classList.remove('is-invalid');
+    dom.conflictBanner.classList.add('is-hidden');
     syncFormFromDraft();
     showSyncFeedback('warn', 'Defaults loaded into editor. Click "Apply Changes" to save them.');
   });

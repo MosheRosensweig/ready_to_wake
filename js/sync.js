@@ -329,11 +329,23 @@
     safeStorageSet(STORAGE_KEYS.localSheet, JSON.stringify(config));
   }
 
-  function loadCachedDisplayConfig() {
+  function getEndpointCacheKey(targetOverride) {
+    const t = targetOverride || getSyncTarget();
+    if (t.mode === 'local') return 'local';
+    return `${t.mode}|${t.endpointUrl || ''}|${t.readUrl || ''}`;
+  }
+
+  function loadCachedDisplayConfig(targetOverride) {
     const raw = safeStorageGet(STORAGE_KEYS.displayCache);
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw);
+      const expectedKey = getEndpointCacheKey(targetOverride);
+      // Ignore cached config belonging to a different endpoint (e.g. Local Mode vs live Sheet)
+      // so a higher revision from one source cannot block a lower revision from another.
+      if (parsed && parsed.endpointKey && parsed.endpointKey !== expectedKey) {
+        return null;
+      }
       const candidate = parsed && parsed.config ? parsed.config : parsed;
       const res = Schema.validateConfig(candidate);
       if (res.valid) return res.config;
@@ -343,9 +355,10 @@
     return null;
   }
 
-  function saveCachedDisplayConfig(config) {
+  function saveCachedDisplayConfig(config, targetOverride) {
     safeStorageSet(STORAGE_KEYS.displayCache, JSON.stringify({
       savedAt: new Date().toISOString(),
+      endpointKey: getEndpointCacheKey(targetOverride),
       config
     }));
   }
@@ -442,7 +455,7 @@
       next.revision = currentRev + 1;
       next.updatedAt = new Date().toISOString();
       saveLocalSheetConfig(next);
-      saveCachedDisplayConfig(next);
+      saveCachedDisplayConfig(next, target);
       return {
         ok: true,
         mode: 'local',
@@ -534,7 +547,7 @@
       };
     }
 
-    saveCachedDisplayConfig(savedRes.config);
+    saveCachedDisplayConfig(savedRes.config, target);
     return {
       ok: true,
       mode: 'apps-script',
@@ -575,6 +588,9 @@
     if (target.source === 'local-override' || target.source === 'url-param') {
       if (target.endpointUrl) {
         url.searchParams.set('endpoint', target.endpointUrl);
+      } else if (target.source === 'url-param' && target.mode === 'local') {
+        // Preserve explicit ?endpoint= (Local Mode override) when opening Display Mode.
+        url.searchParams.set('endpoint', '');
       }
       if (target.readUrl && target.readUrl !== target.endpointUrl) {
         url.searchParams.set('readUrl', target.readUrl);
@@ -588,6 +604,7 @@
     sanitizeEndpointUrl,
     normalizeGoogleSheetUrl,
     classifyEndpoint,
+    getEndpointCacheKey,
     getSyncTarget,
     saveOverride,
     clearOverride,

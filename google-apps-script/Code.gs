@@ -295,8 +295,8 @@ function readStateFromSheet_() {
 
 function normalizeSheetCellValue_(raw) {
   if (raw instanceof Date && !isNaN(raw.getTime())) {
-    // Handle Google Sheets auto-converting "06:00" into 1899-12-30 Date objects.
-    if (raw.getFullYear() === 1899) {
+    // Handle Google Sheets (1899-12-30) and Excel (1900-01-01) auto-converting "06:00" into Date objects.
+    if (raw.getFullYear() <= 1900) {
       var hh = ('0' + raw.getHours()).slice(-2);
       var mm = ('0' + raw.getMinutes()).slice(-2);
       return hh + ':' + mm;

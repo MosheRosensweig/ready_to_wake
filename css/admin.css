@@ -142,14 +142,6 @@ body[data-mode="advanced"] .simple-only {
   display: none !important;
 }
 
-/* In Simple mode, keep the color picker row super friendly with presets right beside the swatch */
-body[data-mode="simple"] .color-control-simple-wrap {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .sync-advanced-fields {
   display: flex;
   flex-direction: column;

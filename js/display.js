@@ -15,8 +15,8 @@
   stage.appendChild(clockEls.wrapper);
   let syncGlowTimerId = null;
 
-  let activeConfig = Sync.loadCachedDisplayConfig() || Schema.createDefaultConfig();
   let syncTarget = Sync.getSyncTarget();
+  let activeConfig = Sync.loadCachedDisplayConfig(syncTarget) || Schema.createDefaultConfig();
 
   // Track rendered visual signature so unchanged polls never restart CSS transitions.
   let hasRenderedOnce = false;
@@ -27,6 +27,7 @@
 
   let renderTimerId = null;
   let lastRenderWallMs = Date.now();
+  let lastSyncStartedMs = 0;
   let pollTimerId = null;
   let pollInFlight = false;
   let consecutiveFailures = 0;
@@ -149,7 +150,7 @@
     const nextSig = Schema.computeSignature(remoteConfig);
 
     activeConfig = remoteConfig;
-    Sync.saveCachedDisplayConfig(activeConfig);
+    Sync.saveCachedDisplayConfig(activeConfig, syncTarget);
 
     if (prevSig !== nextSig) {
       renderAndSchedule();
@@ -179,6 +180,7 @@
   async function syncNow() {
     if (pollInFlight) return;
     pollInFlight = true;
+    lastSyncStartedMs = Date.now();
     clearPollTimer();
 
     try {
@@ -226,11 +228,12 @@
   }
 
   function handleResume() {
-    const gap = Math.abs(Date.now() - lastRenderWallMs);
+    const now = Date.now();
+    const gap = Math.abs(now - lastRenderWallMs);
     renderAndSchedule();
     requestWakeLock();
-    // Refresh config immediately on foreground/wake/online or if clock jumped > 10s.
-    if (gap > 10000 || !pollInFlight) {
+    // Avoid firing duplicate requests when visibilitychange, focus, and pageshow burst together.
+    if ((gap > 10000 || now - lastSyncStartedMs > 5000) && !pollInFlight) {
       consecutiveFailures = 0;
       syncNow();
     }

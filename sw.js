@@ -4,7 +4,7 @@
  * offline. Cross-origin config requests (Google Apps Script / Google Sheets)
  * are never cached here.
  */
-const CACHE_NAME = 'ready-to-wake-shell-v18';
+const CACHE_NAME = 'ready-to-wake-shell-v19';
 
 const SHELL_ASSETS = [
   './',
