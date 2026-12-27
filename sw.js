@@ -1,16 +1,17 @@
 /*
- * Service Worker for Ready to Wake.
- * Caches only the same-origin app shell so the bedroom display can reload
- * reliably even during temporary Wi-Fi outages. Cross-origin config requests
- * (Google Apps Script / Google Sheets) are never cached here.
+ * Service Worker for Ready to Wake (Display Mode & Admin Mode PWAs).
+ * Caches only the same-origin app shell so both phones can launch and reload
+ * offline. Cross-origin config requests (Google Apps Script / Google Sheets)
+ * are never cached here.
  */
-const CACHE_NAME = 'ready-to-wake-shell-v1';
+const CACHE_NAME = 'ready-to-wake-shell-v2';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
   './admin.html',
   './manifest.json',
+  './manifest-admin.json',
   './css/base.css',
   './css/display.css',
   './css/admin.css',
@@ -22,8 +23,15 @@ const SHELL_ASSETS = [
   './js/display.js',
   './js/admin.js',
   './assets/icon.svg',
+  './assets/icon-180.png',
   './assets/icon-192.png',
-  './assets/icon-512.png'
+  './assets/icon-512.png',
+  './assets/icon-maskable-512.png',
+  './assets/admin-icon.svg',
+  './assets/admin-icon-180.png',
+  './assets/admin-icon-192.png',
+  './assets/admin-icon-512.png',
+  './assets/admin-icon-maskable-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -57,8 +65,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for app shell files so deploys propagate quickly while
-  // keeping full offline reload support on the bedroom phone.
+  // Network-first for app shell files so updates deploy quickly while keeping
+  // full offline launch support on both installed phone PWAs.
   event.respondWith(
     fetch(request)
       .then((response) => {
@@ -68,6 +76,14 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request, { ignoreSearch: true }))
+      .catch(async () => {
+        const cached = await caches.match(request, { ignoreSearch: true });
+        if (cached) return cached;
+        if (request.mode === 'navigate') {
+          const fallbackPage = url.pathname.endsWith('admin.html') ? './admin.html' : './index.html';
+          return caches.match(fallbackPage, { ignoreSearch: true });
+        }
+        return undefined;
+      })
   );
 });

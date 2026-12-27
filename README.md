@@ -36,7 +36,8 @@ Without user authentication, **anyone who knows your public Apps Script Web App 
 ready_to_wake/
 ├── index.html                        # Full-screen bedroom Display Mode
 ├── admin.html                        # Parent Admin Mode
-├── manifest.json                     # PWA manifest for Android full-screen home-screen launch
+├── manifest.json                     # PWA manifest for Display Mode ("Ready to Wake")
+├── manifest-admin.json               # PWA manifest for Admin Mode ("Wake Admin")
 ├── sw.js                             # App-shell service worker (never caches config API)
 ├── css/
 │   ├── base.css                      # Shared tokens and digital clock styles
@@ -112,20 +113,24 @@ If you prefer not to deploy Apps Script and are happy editing the Sheet manually
 2. Click **File → Share → Publish to web**, choose the `Config` tab and **Comma-separated values (.csv)**, and publish.
 3. Paste the published CSV URL into `endpointUrl` (or `readOnlyUrl`).
 
-### 5. Set Up the Bedroom Phone (Old Android)
+### 5. Install on the Bedroom Phone (Display PWA)
 1. Plug the phone into a charger and set display brightness to a comfortable bedroom level.
-2. Open Chrome and navigate to your Display Mode URL (`.../index.html`).
-3. Tap **⋮ → Add to Home screen** to install it as a standalone app so it opens **full-screen with no browser address bar**.
-4. Launch **Ready to Wake** from the home screen. It automatically requests the **Screen Wake Lock API** to keep the screen awake and re-acquires it on wake/resume.
+2. Open Chrome (Android) or Safari (iOS) and navigate to your Display Mode URL (`.../index.html`).
+3. Install it as a standalone app (**Ready to Wake**):
+   - **Android Chrome:** Tap **⋮ → Install app** (or **Add to Home screen**).
+   - **iOS Safari:** Tap **Share → Add to Home Screen**.
+4. Launch **Ready to Wake** from the home screen so it opens **full-screen with no browser address bar**. It automatically requests the **Screen Wake Lock API** to keep the screen awake and re-acquires it on wake/resume.
 5. Recommended Android settings for unattended operation:
    - Turn off **Adaptive Brightness** (optional) and set screen timeout long as a backup if Wake Lock isn't supported on very old Chrome versions.
    - Disable battery optimization for Chrome if Android aggressively suspends background tabs.
    - Enable **Do Not Disturb** so notifications don't cover the clock.
 
-### 6. Set Up the Parent Phone
+### 6. Install on the Parent Phone (Admin PWA)
 1. Open your Admin Mode URL (`.../admin.html`).
-2. Bookmark it or tap **Add to Home screen** for one-tap access.
-3. Any changes preview instantly inside Admin Mode and only push to the bedroom phone after tapping **Apply Changes**. The bedroom phone checks every 30 seconds (plus immediately on wake/reconnect).
+2. It uses its own separate web app manifest (`manifest-admin.json`) and light settings icon, so it installs cleanly as **Wake Admin** — even side by side on the same phone as **Ready to Wake**:
+   - **Android Chrome:** Tap the **Install** button in the top bar (when shown) or **⋮ → Install app / Add to Home screen**.
+   - **iOS Safari:** Tap **Share → Add to Home Screen**.
+3. Any changes preview instantly inside **Wake Admin** and only push to the bedroom phone after tapping **Apply Changes**. The bedroom phone checks every 30 seconds (plus immediately on wake/reconnect).
 
 ---
 

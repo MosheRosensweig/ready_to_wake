@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Wake Admin">
+  <defs>
+    <clipPath id="squircle">
+      <rect width="512" height="512" rx="112" />
+    </clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <rect width="512" height="512" fill="url(#bg)" />
+    <circle cx="256" cy="256" r="158" fill="#0F172A" />
+    <path d="M256 122 A134 134 0 0 1 372 189 L256 256 Z" fill="#D93636" />
+    <path d="M372 189 A134 134 0 0 1 372 323 L256 256 Z" fill="#F4D34F" />
+    <path d="M372 323 A134 134 0 1 1 256 122 L256 256 Z" fill="#38A852" />
+    <circle cx="256" cy="256" r="78" fill="#FFFFFF" />
+    <!-- Subtle slider bars representing parent settings -->
+    <rect x="208" y="228" width="96" height="10" rx="5" fill="#CBD5E1" />
+    <circle cx="240" cy="233" r="11" fill="#2563EB" />
+    <rect x="208" y="256" width="96" height="10" rx="5" fill="#CBD5E1" />
+    <circle cx="276" cy="261" r="11" fill="#0F172A" />
+    <rect x="208" y="284" width="96" height="10" rx="5" fill="#CBD5E1" />
+    <circle cx="256" cy="289" r="11" fill="#38A852" />
+  </g>
+</svg>

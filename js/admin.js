@@ -13,6 +13,7 @@
   const dom = {
     headerModePill: document.getElementById('header-mode-pill'),
     headerStatePill: document.getElementById('header-state-pill'),
+    btnInstallApp: document.getElementById('btn-install-app'),
     openDisplayLink: document.getElementById('open-display-link'),
 
     errorBanner: document.getElementById('error-banner'),
@@ -1273,7 +1274,62 @@
     }
   });
 
+  // PWA Service Worker + Install Prompt (Wake Admin standalone app)
+  let deferredInstallPrompt = null;
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      return;
+    }
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+      // Non-fatal; app runs normally without SW.
+    });
+  }
+
+  function isStandaloneMode() {
+    return (
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+  }
+
+  if (!isStandaloneMode()) {
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      if (dom.btnInstallApp) {
+        dom.btnInstallApp.style.display = 'inline-flex';
+        dom.btnInstallApp.classList.remove('is-hidden');
+      }
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (dom.btnInstallApp) {
+      dom.btnInstallApp.style.display = 'none';
+      dom.btnInstallApp.classList.add('is-hidden');
+    }
+  });
+
+  if (dom.btnInstallApp) {
+    dom.btnInstallApp.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch (_) {
+        // Ignore dismissal errors.
+      }
+      deferredInstallPrompt = null;
+      dom.btnInstallApp.style.display = 'none';
+      dom.btnInstallApp.classList.add('is-hidden');
+    });
+  }
+
   // Bootstrap
+  registerServiceWorker();
   buildDynamicSections();
   syncFormFromDraft();
   refreshConnectionUi();
