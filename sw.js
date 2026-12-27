@@ -4,7 +4,8 @@
  * offline. Cross-origin config requests (Google Apps Script / Google Sheets)
  * are never cached here.
  */
-const CACHE_NAME = 'ready-to-wake-shell-v19';
+const APP_VERSION = '20';
+const CACHE_NAME = `ready-to-wake-shell-v${APP_VERSION}`;
 
 const SHELL_ASSETS = [
   './',
@@ -12,16 +13,16 @@ const SHELL_ASSETS = [
   './admin.html',
   './manifest.json',
   './manifest-admin.json',
-  './css/base.css',
-  './css/display.css',
-  './css/admin.css',
-  './js/config-source.js',
-  './js/schema.js',
-  './js/schedule.js',
-  './js/sync.js',
-  './js/clock-view.js',
-  './js/display.js',
-  './js/admin.js',
+  `./css/base.css?v=${APP_VERSION}`,
+  `./css/display.css?v=${APP_VERSION}`,
+  `./css/admin.css?v=${APP_VERSION}`,
+  `./js/config-source.js?v=${APP_VERSION}`,
+  `./js/schema.js?v=${APP_VERSION}`,
+  `./js/schedule.js?v=${APP_VERSION}`,
+  `./js/sync.js?v=${APP_VERSION}`,
+  `./js/clock-view.js?v=${APP_VERSION}`,
+  `./js/display.js?v=${APP_VERSION}`,
+  `./js/admin.js?v=${APP_VERSION}`,
   './assets/icon.svg',
   './assets/icon-180.png',
   './assets/icon-192.png',
@@ -65,10 +66,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for app shell files so updates deploy quickly while keeping
-  // full offline launch support on both installed phone PWAs.
+  // Revalidate same-origin shell requests so deploys never serve mismatched HTML/JS.
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: 'no-cache' })
       .then((response) => {
         if (response && response.ok && response.type === 'basic') {
           const copy = response.clone();
@@ -77,8 +77,10 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(async () => {
-        const cached = await caches.match(request, { ignoreSearch: true });
+        const cached = await caches.match(request);
         if (cached) return cached;
+        const loose = await caches.match(request, { ignoreSearch: true });
+        if (loose) return loose;
         if (request.mode === 'navigate') {
           const fallbackPage = url.pathname.endsWith('admin.html') ? './admin.html' : './index.html';
           return caches.match(fallbackPage, { ignoreSearch: true });
