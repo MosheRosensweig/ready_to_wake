@@ -373,7 +373,8 @@ select {
 .demo-cta-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Schedule controls */
@@ -1328,10 +1329,12 @@ select {
 @media (max-width: 420px) {
   .demo-cta-row {
     width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
   }
 
   .demo-cta-row .btn {
-    width: 100%;
+    width: auto;
   }
 
   .header-open-label {

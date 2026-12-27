@@ -16,6 +16,8 @@
     btnThemeToggle: document.getElementById('btn-theme-toggle'),
     btnInstallApp: document.getElementById('btn-install-app'),
     openDisplayLink: document.getElementById('open-display-link'),
+    previewDisplayLink: document.getElementById('preview-display-link'),
+    syncDisplayUrlLink: document.getElementById('sync-display-url-link'),
 
     errorBanner: document.getElementById('error-banner'),
     errorBannerTitle: document.getElementById('error-banner-title'),
@@ -924,7 +926,13 @@
 
   function refreshConnectionUi() {
     syncTarget = Sync.getSyncTarget();
-    dom.openDisplayLink.href = Sync.buildDisplayUrl(window.location.href, syncTarget);
+    const displayUrl = Sync.buildDisplayUrl(window.location.href, syncTarget);
+    dom.openDisplayLink.href = displayUrl;
+    if (dom.previewDisplayLink) dom.previewDisplayLink.href = displayUrl;
+    if (dom.syncDisplayUrlLink) {
+      dom.syncDisplayUrlLink.href = displayUrl;
+      dom.syncDisplayUrlLink.textContent = displayUrl;
+    }
 
     let pillText = 'Local Mode';
     let pillClass = 'pill pill-muted';

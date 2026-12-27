@@ -43,8 +43,8 @@
       <div class="header-actions">
         <button class="btn btn-secondary btn-sm btn-icon" type="button" id="btn-theme-toggle" aria-label="Switch to light mode" title="Switch to light mode">☀</button>
         <button class="btn btn-primary btn-sm is-hidden" type="button" id="btn-install-app" style="display: none;">Install</button>
-        <a class="btn btn-secondary btn-sm" id="open-display-link" href="./index.html" target="_blank" rel="noopener">
-          <span class="header-open-label">Open Display</span>
+        <a class="btn btn-secondary btn-sm" id="open-display-link" href="./index.html" target="_blank" rel="noopener" aria-label="Open Display Mode" title="Open Display Mode">
+          <span class="header-open-label">Display</span>
           <span aria-hidden="true">↗</span>
         </a>
       </div>
@@ -84,6 +84,9 @@
             <span aria-hidden="true">▶</span>
             Play Transition Demo
           </button>
+          <a class="btn btn-secondary" id="preview-display-link" href="./index.html" target="_blank" rel="noopener">
+            Open Display ↗
+          </a>
         </div>
       </div>
 
@@ -176,7 +179,10 @@
         </div>
 
         <p class="help-text" id="sync-meta-info"></p>
-        <p class="help-text" id="pwa-install-hint" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
+        <p class="help-text" id="display-link-row" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
+          <strong>Bedroom Display URL:</strong> <a id="sync-display-url-link" href="./index.html" target="_blank" rel="noopener" style="color: var(--accent); word-break: break-all;"></a>
+        </p>
+        <p class="help-text" id="pwa-install-hint">
           <strong>Install as apps:</strong> Open <code>admin.html</code> on the parent phone (installs as <strong>Wake Admin</strong>) and <code>index.html</code> on the bedroom phone (installs as <strong>Ready to Wake</strong>). Use Chrome’s <strong>⋮ → Install app / Add to Home screen</strong> or Safari’s <strong>Share → Add to Home Screen</strong>.
         </p>
       </div>
