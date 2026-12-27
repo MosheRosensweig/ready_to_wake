@@ -22,6 +22,7 @@
     layoutOptBtns: Array.from(document.querySelectorAll('[data-layout-opt]')),
     modeOptBtns: Array.from(document.querySelectorAll('[data-mode-opt]')),
     syncSummaryLabel: document.getElementById('sync-summary-label'),
+    tabBtnSync: document.getElementById('tab-btn-sync'),
     btnResetDefaultsSimple: document.getElementById('btn-reset-defaults-simple'),
     tabBtns: Array.from(document.querySelectorAll('.tab-btn')),
     tabDots: {
@@ -142,14 +143,8 @@
     if (dom.syncSummaryLabel) {
       dom.syncSummaryLabel.textContent = valid === 'advanced' ? 'Connection & Sync' : 'Links & Sharing';
     }
-    // Simple mode always uses the clean scrollable view; Advanced honors the chosen layout picker.
-    if (valid === 'simple') {
-      document.body.setAttribute('data-layout', 'all');
-      document.querySelectorAll('.view-section.is-collapsed').forEach((sec) => {
-        sec.classList.remove('is-collapsed');
-      });
-    } else {
-      applyLayoutMode(currentLayout);
+    if (dom.tabBtnSync) {
+      dom.tabBtnSync.textContent = valid === 'advanced' ? 'Sync' : 'Links';
     }
     try {
       localStorage.setItem(MODE_STORAGE_KEY, valid);
@@ -157,9 +152,9 @@
     refreshConnectionUi();
   }
 
-  // Layout mode state (All / Collapsible Cards / Tabs)
-  const LAYOUT_STORAGE_KEY = 'rtw.admin.layout.v1';
-  let currentLayout = 'all';
+  // Layout mode state (Cards/collapsible default, plus Tabs and All — independent of Simple/Advanced)
+  const LAYOUT_STORAGE_KEY = 'rtw.admin.layout.v2';
+  let currentLayout = 'collapsible';
   let activeTab = 'preview';
   const collapsedSections = new Set(['schedule', 'red', 'yellow', 'green']);
 
@@ -1034,7 +1029,7 @@
       total += Number.isFinite(rawDur) ? Math.max(0, rawDur) : 0;
     }
 
-    dom.totalDurationPill.textContent = `${Schedule.formatDuration(total)} total`;
+    dom.totalDurationPill.textContent = `${Schedule.formatStartTime12h(draftConfig.schedule.startTime)} · ${Schedule.formatDuration(total)}`;
     dom.totalDurationPill.className = total > Schema.MAX_CYCLE_MINUTES ? 'pill pill-err' : 'pill pill-muted';
 
     const timeline = Schedule.getTodayTimeline(safeConfig, nowMs);
@@ -1170,7 +1165,7 @@
       cr.inlineClockEls.wrapper.classList.toggle('has-seconds', Boolean(p.clock.enabled && p.clock.showSeconds));
       ClockView.applyClockState(cr.inlineClockEls, p.clock, nowMs, tz);
       cr.durPill.textContent = isDurValid
-        ? `${Schedule.formatDuration(p.durationMinutes)}${p.clock.enabled ? ' · Clock' : ''}`
+        ? `${Schedule.formatDuration(p.durationMinutes)} · ${p.clock.enabled ? `Clock ${Math.round(p.clock.opacity * 100)}%` : 'No clock'}`
         : 'Invalid';
       cr.bgPickerWrap.style.backgroundColor = p.backgroundColor;
       cr.cPickerWrap.style.backgroundColor = p.clock.color;
@@ -1953,12 +1948,13 @@
   registerServiceWorker();
   buildStandbyPresets();
   buildDynamicSections();
-  let savedLayout = 'all';
+  let savedLayout = 'collapsible';
   try {
     const stored = localStorage.getItem(LAYOUT_STORAGE_KEY);
     if (stored === 'all' || stored === 'collapsible' || stored === 'tabs') savedLayout = stored;
   } catch (_) {}
   currentLayout = savedLayout;
+  applyLayoutMode(savedLayout);
   let savedMode = 'simple';
   try {
     const storedMode = localStorage.getItem(MODE_STORAGE_KEY);

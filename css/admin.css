@@ -319,6 +319,10 @@ body[data-mode="simple"] .color-control-simple-wrap {
 }
 
 /* Layout mode rules */
+body[data-layout="collapsible"] .admin-main {
+  gap: 12px;
+}
+
 body[data-layout="collapsible"] .collapse-chevron,
 body[data-layout="collapsible"] .collapse-summary {
   display: inline-flex;
@@ -328,10 +332,37 @@ body[data-layout="collapsible"] .section-collapse-head {
   cursor: pointer;
   margin-bottom: 0;
   user-select: none;
+  padding: 2px 0;
+  border-radius: 10px;
+  transition: opacity 0.15s ease;
+}
+
+body[data-layout="collapsible"] .section-collapse-head:hover {
+  opacity: 0.88;
+}
+
+body[data-layout="collapsible"] .section-collapse-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+body[data-layout="collapsible"] .view-section {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+body[data-layout="collapsible"] .view-section.is-collapsed:hover {
+  border-color: var(--border-strong);
 }
 
 body[data-layout="collapsible"] .view-section:not(.is-collapsed) .section-collapse-head {
   margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+body[data-layout="collapsible"] .view-section.is-collapsed {
+  padding-top: 15px;
+  padding-bottom: 15px;
 }
 
 body[data-layout="collapsible"] .view-section.is-collapsed .section-content {
@@ -344,10 +375,24 @@ body[data-layout="collapsible"] .view-section.is-collapsed .collapse-chevron {
 
 body[data-layout="collapsible"] .phases-grid {
   grid-template-columns: 1fr !important;
+  gap: 12px;
 }
 
 body[data-layout="collapsible"] .phase-card {
   padding-top: 20px;
+}
+
+body[data-layout="collapsible"] .phase-card.is-collapsed {
+  padding-top: 19px;
+  padding-bottom: 14px;
+}
+
+body[data-layout="collapsible"] .phase-card.is-collapsed .phase-meaning {
+  display: none;
+}
+
+body[data-layout="collapsible"] .phase-card.is-collapsed .phase-card-head {
+  align-items: center;
 }
 
 body[data-layout="collapsible"] .phase-card .section-collapse-head {
@@ -355,7 +400,9 @@ body[data-layout="collapsible"] .phase-card .section-collapse-head {
 }
 
 body[data-layout="collapsible"] .phase-card:not(.is-collapsed) .section-collapse-head {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 body[data-layout="collapsible"] .phase-card .phase-inline-preview {
@@ -363,7 +410,7 @@ body[data-layout="collapsible"] .phase-card .phase-inline-preview {
 }
 
 body[data-layout="collapsible"] .phases-heading {
-  margin-bottom: -6px;
+  margin: 4px 2px -4px;
 }
 
 body[data-layout="tabs"] .section-tabs {
@@ -392,6 +439,14 @@ body[data-layout="tabs"] .view-section.is-tab-active {
 
 body[data-layout="tabs"] .phase-card .phase-inline-preview {
   display: flex;
+}
+
+body[data-layout="tabs"] .settings-details .settings-summary {
+  cursor: default;
+}
+
+body[data-layout="tabs"] .settings-details .settings-chevron {
+  display: none;
 }
 
 /* Main container */
@@ -1302,12 +1357,18 @@ body[data-layout="tabs"] .phase-card .phase-inline-preview {
 
 .settings-summary {
   list-style: none;
-  padding: 16px 18px;
+  padding: 15px 18px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .settings-summary {
+    padding: 15px 22px;
+  }
 }
 
 .settings-summary::-webkit-details-marker {
@@ -1329,8 +1390,12 @@ body[data-layout="tabs"] .phase-card .phase-inline-preview {
   transition: transform 0.2s ease;
 }
 
+.settings-details:not([open]) .settings-chevron {
+  transform: rotate(-90deg);
+}
+
 .settings-details[open] .settings-chevron {
-  transform: rotate(180deg);
+  transform: rotate(0deg);
 }
 
 .settings-body {
@@ -1715,6 +1780,21 @@ body[data-layout="tabs"] .phase-card .phase-inline-preview {
 @media (min-width: 880px) {
   .phases-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .mode-switch {
+    width: 100%;
+  }
+
+  .layout-bar {
+    width: 100%;
+  }
+
+  .layout-bar .segmented-3 {
+    flex: 1;
+    min-width: 0;
   }
 }
 
