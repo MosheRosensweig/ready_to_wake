@@ -20,6 +20,41 @@
   const MAX_PHASE_MINUTES = 1440;
   const MIN_CLOCK_OPACITY = 0.1;
   const MAX_CLOCK_OPACITY = 1;
+  const MIN_CLOCK_SCALE = 0.5;
+  const MAX_CLOCK_SCALE = 1.5;
+
+  const CLOCK_FONTS = [
+    { id: 'rounded', label: 'Rounded' },
+    { id: 'clean', label: 'Clean Sans' },
+    { id: 'mono', label: 'Digital Mono' },
+    { id: 'serif', label: 'Classic Serif' },
+    { id: 'condensed', label: 'Bold Display' }
+  ];
+  const CLOCK_FONT_IDS = CLOCK_FONTS.map((f) => f.id);
+
+  const CLOCK_STYLES = [
+    { id: 'solid', label: 'Solid' },
+    { id: 'light', label: 'Thin' },
+    { id: 'bold', label: 'Heavy' },
+    { id: 'outline', label: 'Outline' },
+    { id: 'pill', label: 'Soft Pill' }
+  ];
+  const CLOCK_STYLE_IDS = CLOCK_STYLES.map((s) => s.id);
+
+  const CLOCK_GLOWS = [
+    { id: 'none', label: 'Off' },
+    { id: 'soft', label: 'Soft' },
+    { id: 'medium', label: 'Medium' },
+    { id: 'strong', label: 'Bright' }
+  ];
+  const CLOCK_GLOW_IDS = CLOCK_GLOWS.map((g) => g.id);
+
+  const DEFAULT_CLOCK_APPEARANCE = {
+    font: 'rounded',
+    scale: 1,
+    style: 'solid',
+    glow: 'none'
+  };
 
   // Ordered registry of phases supported by the current 3-phase UI.
   // Adding phases later only requires registering metadata here (or reading dynamic phase.* keys).
@@ -151,7 +186,11 @@
           enabled: meta.defaultClock.enabled,
           color: meta.defaultClock.color,
           opacity: meta.defaultClock.opacity,
-          showSeconds: meta.defaultClock.showSeconds
+          showSeconds: meta.defaultClock.showSeconds,
+          font: DEFAULT_CLOCK_APPEARANCE.font,
+          scale: DEFAULT_CLOCK_APPEARANCE.scale,
+          style: DEFAULT_CLOCK_APPEARANCE.style,
+          glow: DEFAULT_CLOCK_APPEARANCE.glow
         }
       };
     }
@@ -370,6 +409,35 @@
         errors.push(`${meta.label} show seconds flag must be true or false.`);
       }
 
+      // Optional appearance fields default gracefully for backward compatibility with older sheets.
+      const fontRaw = clockRaw.font !== undefined && clockRaw.font !== null && String(clockRaw.font).trim() !== ''
+        ? String(clockRaw.font).trim().toLowerCase()
+        : DEFAULT_CLOCK_APPEARANCE.font;
+      if (!CLOCK_FONT_IDS.includes(fontRaw)) {
+        errors.push(`${meta.label} clock font must be one of: ${CLOCK_FONT_IDS.join(', ')}.`);
+      }
+
+      const scaleRaw = clockRaw.scale !== undefined && clockRaw.scale !== null && String(clockRaw.scale).trim() !== ''
+        ? parseStrictNumber(clockRaw.scale)
+        : DEFAULT_CLOCK_APPEARANCE.scale;
+      if (scaleRaw === null || scaleRaw < MIN_CLOCK_SCALE || scaleRaw > MAX_CLOCK_SCALE) {
+        errors.push(`${meta.label} clock size must be between ${Math.round(MIN_CLOCK_SCALE * 100)}% and ${Math.round(MAX_CLOCK_SCALE * 100)}%.`);
+      }
+
+      const styleRaw = clockRaw.style !== undefined && clockRaw.style !== null && String(clockRaw.style).trim() !== ''
+        ? String(clockRaw.style).trim().toLowerCase()
+        : DEFAULT_CLOCK_APPEARANCE.style;
+      if (!CLOCK_STYLE_IDS.includes(styleRaw)) {
+        errors.push(`${meta.label} clock style must be one of: ${CLOCK_STYLE_IDS.join(', ')}.`);
+      }
+
+      const glowRaw = clockRaw.glow !== undefined && clockRaw.glow !== null && String(clockRaw.glow).trim() !== ''
+        ? String(clockRaw.glow).trim().toLowerCase()
+        : DEFAULT_CLOCK_APPEARANCE.glow;
+      if (!CLOCK_GLOW_IDS.includes(glowRaw)) {
+        errors.push(`${meta.label} clock glow must be one of: ${CLOCK_GLOW_IDS.join(', ')}.`);
+      }
+
       const orderRaw = pRaw.order !== undefined ? parseStrictNumber(pRaw.order) : meta.order;
       const order = orderRaw !== null && Number.isInteger(orderRaw) && orderRaw >= 1
         ? orderRaw
@@ -385,7 +453,11 @@
           enabled: enabled !== null ? enabled : meta.defaultClock.enabled,
           color: clockColor || meta.defaultClock.color,
           opacity: opacityRaw !== null ? Math.round(opacityRaw * 100) / 100 : meta.defaultClock.opacity,
-          showSeconds: showSeconds !== null ? showSeconds : meta.defaultClock.showSeconds
+          showSeconds: showSeconds !== null ? showSeconds : meta.defaultClock.showSeconds,
+          font: CLOCK_FONT_IDS.includes(fontRaw) ? fontRaw : DEFAULT_CLOCK_APPEARANCE.font,
+          scale: scaleRaw !== null ? Math.round(scaleRaw * 100) / 100 : DEFAULT_CLOCK_APPEARANCE.scale,
+          style: CLOCK_STYLE_IDS.includes(styleRaw) ? styleRaw : DEFAULT_CLOCK_APPEARANCE.style,
+          glow: CLOCK_GLOW_IDS.includes(glowRaw) ? glowRaw : DEFAULT_CLOCK_APPEARANCE.glow
         }
       };
     }
@@ -435,7 +507,11 @@
         enabled: Boolean(p.clock.enabled),
         color: p.clock.color,
         opacity: Math.round(Number(p.clock.opacity) * 100) / 100,
-        showSeconds: Boolean(p.clock.showSeconds)
+        showSeconds: Boolean(p.clock.showSeconds),
+        font: p.clock.font || DEFAULT_CLOCK_APPEARANCE.font,
+        scale: Math.round((Number(p.clock.scale) || DEFAULT_CLOCK_APPEARANCE.scale) * 100) / 100,
+        style: p.clock.style || DEFAULT_CLOCK_APPEARANCE.style,
+        glow: p.clock.glow || DEFAULT_CLOCK_APPEARANCE.glow
       }
     }));
     return JSON.stringify({
@@ -489,7 +565,11 @@
         [`${prefix}.clock.enabled`, String(Boolean(phase.clock.enabled)), 'boolean', `Show clock during ${label} phase`, ts],
         [`${prefix}.clock.color`, phase.clock.color, 'string', `Clock text HEX color during ${label} phase`, ts],
         [`${prefix}.clock.opacity`, String(Math.round(phase.clock.opacity * 100) / 100), 'number', `Clock opacity (0.1 to 1.0) during ${label} phase`, ts],
-        [`${prefix}.clock.showSeconds`, String(Boolean(phase.clock.showSeconds)), 'boolean', `Show seconds during ${label} phase`, ts]
+        [`${prefix}.clock.showSeconds`, String(Boolean(phase.clock.showSeconds)), 'boolean', `Show seconds during ${label} phase`, ts],
+        [`${prefix}.clock.font`, phase.clock.font || DEFAULT_CLOCK_APPEARANCE.font, 'string', `Clock font (${CLOCK_FONT_IDS.join(', ')}) during ${label} phase`, ts],
+        [`${prefix}.clock.scale`, String(Math.round((Number(phase.clock.scale) || DEFAULT_CLOCK_APPEARANCE.scale) * 100) / 100), 'number', `Clock size multiplier (0.5 to 1.5) during ${label} phase`, ts],
+        [`${prefix}.clock.style`, phase.clock.style || DEFAULT_CLOCK_APPEARANCE.style, 'string', `Clock style (${CLOCK_STYLE_IDS.join(', ')}) during ${label} phase`, ts],
+        [`${prefix}.clock.glow`, phase.clock.glow || DEFAULT_CLOCK_APPEARANCE.glow, 'string', `Clock glow (${CLOCK_GLOW_IDS.join(', ')}) during ${label} phase`, ts]
       );
     }
 
@@ -540,7 +620,11 @@
             enabled: map[`${p}.clock.enabled`],
             color: map[`${p}.clock.color`],
             opacity: map[`${p}.clock.opacity`],
-            showSeconds: map[`${p}.clock.showSeconds`]
+            showSeconds: map[`${p}.clock.showSeconds`],
+            font: map[`${p}.clock.font`],
+            scale: map[`${p}.clock.scale`],
+            style: map[`${p}.clock.style`],
+            glow: map[`${p}.clock.glow`]
           }
         };
       }
@@ -670,6 +754,15 @@
     MAX_PHASE_MINUTES,
     MIN_CLOCK_OPACITY,
     MAX_CLOCK_OPACITY,
+    MIN_CLOCK_SCALE,
+    MAX_CLOCK_SCALE,
+    CLOCK_FONTS,
+    CLOCK_FONT_IDS,
+    CLOCK_STYLES,
+    CLOCK_STYLE_IDS,
+    CLOCK_GLOWS,
+    CLOCK_GLOW_IDS,
+    DEFAULT_CLOCK_APPEARANCE,
     PHASE_IDS,
     PHASE_META,
     COMMON_TIMEZONES,

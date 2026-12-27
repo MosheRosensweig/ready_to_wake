@@ -31,20 +31,25 @@ body {
 
 /* Large, crisp bedroom readability across portrait & landscape phones */
 .display-stage .rtw-clock {
-  font-size: clamp(3rem, min(22vw, 34vh), 15rem);
+  --clock-base-size: clamp(2.8rem, min(19vw, 31vh), 13.5rem);
+  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 23vw);
+  max-width: 94vw;
 }
 
 .display-stage .rtw-clock.has-seconds {
-  font-size: clamp(2.5rem, min(17vw, 30vh), 12.5rem);
+  --clock-base-size: clamp(2.3rem, min(15vw, 27vh), 11rem);
+  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 17.5vw);
 }
 
 @media (orientation: landscape) {
   .display-stage .rtw-clock {
-    font-size: clamp(3.5rem, min(24vw, 48vh), 17rem);
+    --clock-base-size: clamp(3.2rem, min(21vw, 42vh), 15rem);
+    font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 26vw);
   }
 
   .display-stage .rtw-clock.has-seconds {
-    font-size: clamp(3rem, min(18vw, 42vh), 14rem);
+    --clock-base-size: clamp(2.6rem, min(16vw, 37vh), 12.5rem);
+    font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 20vw);
   }
 }
 

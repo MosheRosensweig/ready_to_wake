@@ -72,7 +72,7 @@
     }
 
     // 3. Update clock display only as needed.
-    const clockKey = `${clockCfg.enabled}|${clockCfg.color}|${clockCfg.opacity}|${clockCfg.showSeconds}`;
+    const clockKey = `${clockCfg.enabled}|${clockCfg.color}|${clockCfg.opacity}|${clockCfg.showSeconds}|${clockCfg.font}|${clockCfg.scale}|${clockCfg.style}|${clockCfg.glow}`;
     if (clockKey !== lastClockKey) {
       clockEls.wrapper.classList.toggle('has-seconds', Boolean(clockCfg.enabled && clockCfg.showSeconds));
       lastClockKey = clockKey;

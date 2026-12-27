@@ -152,6 +152,10 @@ The `Config` sheet uses an extensible `key | value | type | description | update
 | `phase.red.clock.color` | `#FFFFFF` | string | Clock text HEX color |
 | `phase.red.clock.opacity` | `0.8` | number | Clock opacity (`0.1`–`1.0`) |
 | `phase.red.clock.showSeconds` | `false` | boolean | Show seconds during Red |
+| `phase.red.clock.font` | `rounded` | string | `rounded`, `clean`, `mono`, `serif`, `condensed` |
+| `phase.red.clock.scale` | `1` | number | Size multiplier (`0.5`–`1.5`) |
+| `phase.red.clock.style` | `solid` | string | `solid`, `light`, `bold`, `outline`, `pill` |
+| `phase.red.clock.glow` | `none` | string | `none`, `soft`, `medium`, `strong` |
 
 *(And equivalent rows for `phase.yellow.*` and `phase.green.*`, plus `.label` and `.order`.)*
 

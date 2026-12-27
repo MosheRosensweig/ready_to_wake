@@ -443,6 +443,93 @@
       opacityField.appendChild(opacityLabel);
       opacityField.appendChild(sliderRow);
 
+      // Clock size slider
+      const sizeField = document.createElement('div');
+      sizeField.className = 'field';
+      const sizeLabel = document.createElement('label');
+      sizeLabel.className = 'field-label';
+      sizeLabel.htmlFor = `clock-size-${id}`;
+      sizeLabel.textContent = 'Clock size';
+      const sizeSliderRow = document.createElement('div');
+      sizeSliderRow.className = 'slider-row';
+      const sizeSlider = document.createElement('input');
+      sizeSlider.type = 'range';
+      sizeSlider.className = 'slider';
+      sizeSlider.id = `clock-size-${id}`;
+      sizeSlider.min = '50';
+      sizeSlider.max = '150';
+      sizeSlider.step = '5';
+      const sizeVal = document.createElement('span');
+      sizeVal.className = 'slider-val';
+      sizeSliderRow.appendChild(sizeSlider);
+      sizeSliderRow.appendChild(sizeVal);
+      sizeField.appendChild(sizeLabel);
+      sizeField.appendChild(sizeSliderRow);
+
+      // Clock font selector
+      const fontField = document.createElement('div');
+      fontField.className = 'field';
+      const fontLabel = document.createElement('label');
+      fontLabel.className = 'field-label';
+      fontLabel.htmlFor = `clock-font-${id}`;
+      fontLabel.textContent = 'Clock font';
+      const fontSelect = document.createElement('select');
+      fontSelect.className = 'select';
+      fontSelect.id = `clock-font-${id}`;
+      for (const f of Schema.CLOCK_FONTS) {
+        const opt = document.createElement('option');
+        opt.value = f.id;
+        opt.textContent = f.label;
+        fontSelect.appendChild(opt);
+      }
+      fontField.appendChild(fontLabel);
+      fontField.appendChild(fontSelect);
+
+      // Clock style selector
+      const styleField = document.createElement('div');
+      styleField.className = 'field';
+      const styleLabel = document.createElement('label');
+      styleLabel.className = 'field-label';
+      styleLabel.htmlFor = `clock-style-${id}`;
+      styleLabel.textContent = 'Clock style';
+      const styleSelect = document.createElement('select');
+      styleSelect.className = 'select';
+      styleSelect.id = `clock-style-${id}`;
+      for (const s of Schema.CLOCK_STYLES) {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.label;
+        styleSelect.appendChild(opt);
+      }
+      styleField.appendChild(styleLabel);
+      styleField.appendChild(styleSelect);
+
+      // Clock glow segmented control
+      const glowField = document.createElement('div');
+      glowField.className = 'field';
+      const glowLabel = document.createElement('span');
+      glowLabel.className = 'field-label';
+      glowLabel.textContent = 'Clock glow';
+      const glowGroup = document.createElement('div');
+      glowGroup.className = 'segmented';
+      glowGroup.setAttribute('role', 'group');
+      glowGroup.setAttribute('aria-label', `${meta.label} clock glow`);
+      const glowBtns = Schema.CLOCK_GLOWS.map((g) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'segmented-btn';
+        btn.textContent = g.label;
+        btn.dataset.glow = g.id;
+        btn.addEventListener('click', () => {
+          draftConfig.schedule.phases[id].clock.glow = g.id;
+          onDraftChanged();
+        });
+        glowGroup.appendChild(btn);
+        return { id: g.id, el: btn };
+      });
+      glowField.appendChild(glowLabel);
+      glowField.appendChild(glowGroup);
+
       // Show seconds toggle
       const secRow = document.createElement('label');
       secRow.className = 'toggle-row';
@@ -505,6 +592,23 @@
         onDraftChanged();
       });
 
+      sizeSlider.addEventListener('input', () => {
+        const pct = Number(sizeSlider.value);
+        draftConfig.schedule.phases[id].clock.scale = Math.round(pct) / 100;
+        sizeVal.textContent = `${Math.round(pct)}%`;
+        onDraftChanged();
+      });
+
+      fontSelect.addEventListener('change', () => {
+        draftConfig.schedule.phases[id].clock.font = fontSelect.value;
+        onDraftChanged();
+      });
+
+      styleSelect.addEventListener('change', () => {
+        draftConfig.schedule.phases[id].clock.style = styleSelect.value;
+        onDraftChanged();
+      });
+
       showSeconds.addEventListener('change', () => {
         draftConfig.schedule.phases[id].clock.showSeconds = showSeconds.checked;
         onDraftChanged();
@@ -512,6 +616,10 @@
 
       details.appendChild(cColorField);
       details.appendChild(opacityField);
+      details.appendChild(sizeField);
+      details.appendChild(fontField);
+      details.appendChild(styleField);
+      details.appendChild(glowField);
       details.appendChild(secRow);
       details.appendChild(contrastHint);
 
@@ -538,6 +646,11 @@
         cPresetBtns,
         opacitySlider,
         opacityVal,
+        sizeSlider,
+        sizeVal,
+        fontSelect,
+        styleSelect,
+        glowBtns,
         showSeconds,
         contrastHint
       };
@@ -577,6 +690,12 @@
       const pct = Math.round(p.clock.opacity * 100);
       pRef.opacitySlider.value = String(pct);
       pRef.opacityVal.textContent = `${pct}%`;
+
+      const sizePct = Math.round((Number(p.clock.scale) || 1) * 100);
+      pRef.sizeSlider.value = String(sizePct);
+      pRef.sizeVal.textContent = `${sizePct}%`;
+      pRef.fontSelect.value = p.clock.font || 'rounded';
+      pRef.styleSelect.value = p.clock.style || 'solid';
       pRef.showSeconds.checked = Boolean(p.clock.showSeconds);
     }
 
@@ -684,9 +803,14 @@
       pr.durText.textContent = Number.isFinite(p.durationMinutes) && p.durationMinutes >= 1
         ? Schedule.formatDuration(p.durationMinutes)
         : '—';
-      pr.clockMeta.textContent = p.clock.enabled
-        ? `Clock ${Math.round(p.clock.opacity * 100)}%${p.clock.showSeconds ? ' · sec' : ''}`
-        : 'No clock';
+      if (p.clock.enabled) {
+        const metaBits = [`${Math.round(p.clock.opacity * 100)}%`];
+        if (p.clock.showSeconds) metaBits.push('sec');
+        if (p.clock.glow && p.clock.glow !== 'none') metaBits.push('glow');
+        pr.clockMeta.textContent = `Clock ${metaBits.join(' · ')}`;
+      } else {
+        pr.clockMeta.textContent = 'No clock';
+      }
 
       // Duration row
       dr.dot.style.backgroundColor = p.backgroundColor;
@@ -710,6 +834,10 @@
 
       cr.details.classList.toggle('is-disabled', !p.clock.enabled);
       cr.opacityVal.textContent = `${Math.round(p.clock.opacity * 100)}%`;
+      cr.sizeVal.textContent = `${Math.round((Number(p.clock.scale) || 1) * 100)}%`;
+      cr.glowBtns.forEach(({ id: glowId, el }) => {
+        el.classList.toggle('is-active', glowId === (p.clock.glow || 'none'));
+      });
 
       // Helpful contrast warning only when clock is enabled and blended text is faint.
       if (p.clock.enabled) {

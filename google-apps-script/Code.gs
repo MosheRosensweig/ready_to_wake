@@ -29,6 +29,9 @@ var CACHE_KEY = 'rtw_config_state_v1';
 var CACHE_TTL_SECONDS = 20; // Short TTL picks up manual Sheet edits quickly while cushioning bursts
 var MAX_PAYLOAD_BYTES = 16384;
 var PHASE_IDS = ['red', 'yellow', 'green'];
+var CLOCK_FONTS = ['rounded', 'clean', 'mono', 'serif', 'condensed'];
+var CLOCK_STYLES = ['solid', 'light', 'bold', 'outline', 'pill'];
+var CLOCK_GLOWS = ['none', 'soft', 'medium', 'strong'];
 var PHASE_META = {
   red: { label: 'Red', order: 1, durationMinutes: 30, backgroundColor: '#D93636', clockEnabled: false, clockColor: '#FFFFFF', clockOpacity: 0.8, showSeconds: false },
   yellow: { label: 'Yellow', order: 2, durationMinutes: 30, backgroundColor: '#F4D34F', clockEnabled: true, clockColor: '#FFFFFF', clockOpacity: 0.8, showSeconds: false },
@@ -172,7 +175,11 @@ function createDefaultState_() {
         enabled: m.clockEnabled,
         color: m.clockColor,
         opacity: m.clockOpacity,
-        showSeconds: m.showSeconds
+        showSeconds: m.showSeconds,
+        font: 'rounded',
+        scale: 1,
+        style: 'solid',
+        glow: 'none'
       }
     };
   }
@@ -232,7 +239,11 @@ function readStateFromSheet_() {
         enabled: map[p + '.clock.enabled'] !== undefined ? map[p + '.clock.enabled'] : m.clockEnabled,
         color: map[p + '.clock.color'] || m.clockColor,
         opacity: map[p + '.clock.opacity'] !== undefined ? map[p + '.clock.opacity'] : m.clockOpacity,
-        showSeconds: map[p + '.clock.showSeconds'] !== undefined ? map[p + '.clock.showSeconds'] : m.showSeconds
+        showSeconds: map[p + '.clock.showSeconds'] !== undefined ? map[p + '.clock.showSeconds'] : m.showSeconds,
+        font: map[p + '.clock.font'] || 'rounded',
+        scale: map[p + '.clock.scale'] !== undefined ? map[p + '.clock.scale'] : 1,
+        style: map[p + '.clock.style'] || 'solid',
+        glow: map[p + '.clock.glow'] || 'none'
       }
     };
   }
@@ -289,7 +300,11 @@ function writeStateToSheet_(state) {
       [prefix + '.clock.enabled', String(Boolean(p.clock.enabled)), 'boolean', 'Show clock during ' + label + ' phase', ts],
       [prefix + '.clock.color', p.clock.color, 'string', 'Clock text HEX color during ' + label + ' phase', ts],
       [prefix + '.clock.opacity', String(Math.round(p.clock.opacity * 100) / 100), 'number', 'Clock opacity (0.1 to 1.0) during ' + label + ' phase', ts],
-      [prefix + '.clock.showSeconds', String(Boolean(p.clock.showSeconds)), 'boolean', 'Show seconds during ' + label + ' phase', ts]
+      [prefix + '.clock.showSeconds', String(Boolean(p.clock.showSeconds)), 'boolean', 'Show seconds during ' + label + ' phase', ts],
+      [prefix + '.clock.font', sanitizeSheetText_(p.clock.font || 'rounded'), 'string', 'Clock font during ' + label + ' phase', ts],
+      [prefix + '.clock.scale', String(Math.round((Number(p.clock.scale) || 1) * 100) / 100), 'number', 'Clock size multiplier (0.5 to 1.5) during ' + label + ' phase', ts],
+      [prefix + '.clock.style', sanitizeSheetText_(p.clock.style || 'solid'), 'string', 'Clock style during ' + label + ' phase', ts],
+      [prefix + '.clock.glow', sanitizeSheetText_(p.clock.glow || 'none'), 'string', 'Clock glow during ' + label + ' phase', ts]
     );
   }
 
@@ -423,6 +438,28 @@ function validateConfig_(raw) {
     var showSeconds = parseBool_(pRaw.clock.showSeconds);
     if (showSeconds === null) errors.push(m.label + ' clock.showSeconds must be boolean.');
 
+    var font = pRaw.clock.font !== undefined && pRaw.clock.font !== null && String(pRaw.clock.font).trim() !== ''
+      ? String(pRaw.clock.font).trim().toLowerCase()
+      : 'rounded';
+    if (CLOCK_FONTS.indexOf(font) === -1) errors.push(m.label + ' clock.font is invalid.');
+
+    var scale = pRaw.clock.scale !== undefined && pRaw.clock.scale !== null && String(pRaw.clock.scale).trim() !== ''
+      ? Number(pRaw.clock.scale)
+      : 1;
+    if (!isFinite(scale) || scale < 0.5 || scale > 1.5) {
+      errors.push(m.label + ' clock.scale must be between 0.5 and 1.5.');
+    }
+
+    var style = pRaw.clock.style !== undefined && pRaw.clock.style !== null && String(pRaw.clock.style).trim() !== ''
+      ? String(pRaw.clock.style).trim().toLowerCase()
+      : 'solid';
+    if (CLOCK_STYLES.indexOf(style) === -1) errors.push(m.label + ' clock.style is invalid.');
+
+    var glow = pRaw.clock.glow !== undefined && pRaw.clock.glow !== null && String(pRaw.clock.glow).trim() !== ''
+      ? String(pRaw.clock.glow).trim().toLowerCase()
+      : 'none';
+    if (CLOCK_GLOWS.indexOf(glow) === -1) errors.push(m.label + ' clock.glow is invalid.');
+
     var orderNum = pRaw.order !== undefined ? Number(pRaw.order) : m.order;
     var order = isFinite(orderNum) && Math.floor(orderNum) === orderNum && orderNum >= 1 ? orderNum : m.order;
 
@@ -440,7 +477,11 @@ function validateConfig_(raw) {
         enabled: clockEnabled,
         color: clockColor,
         opacity: Math.round(opacity * 100) / 100,
-        showSeconds: showSeconds
+        showSeconds: showSeconds,
+        font: font,
+        scale: Math.round(scale * 100) / 100,
+        style: style,
+        glow: glow
       }
     };
   }
