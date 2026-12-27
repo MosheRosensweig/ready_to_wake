@@ -325,6 +325,7 @@
   }
 
   async function toggleFullscreen() {
+    hideFullscreenButton();
     try {
       if (isFullscreenActive()) {
         if (document.exitFullscreen) {
@@ -344,7 +345,6 @@
       // Gracefully ignore if browser blocks fullscreen.
     } finally {
       updateFullscreenButtonLabel();
-      hideFullscreenButton();
     }
   }
 
