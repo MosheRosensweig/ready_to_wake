@@ -2021,6 +2021,10 @@
       return;
     }
 
+    if (result.error === 'outdated-backend' && Number.isFinite(result.latestRevision)) {
+      baseRevision = Number(result.latestRevision);
+    }
+
     lastSaveError = result.message || 'Saving failed. Please try again.';
     refreshSaveUi();
   }
