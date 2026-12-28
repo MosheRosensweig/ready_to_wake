@@ -61,15 +61,18 @@ body {
 .display-actions {
   position: fixed;
   bottom: calc(28px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%) translateY(8px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  transform: translateY(8px);
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
-  max-width: calc(100vw - 24px);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -80,7 +83,7 @@ body {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateX(-50%) translateY(0);
+  transform: translateY(0);
   transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0s;
 }
 
@@ -126,10 +129,12 @@ body {
 .install-hint {
   position: fixed;
   bottom: calc(88px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%) translateY(8px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: min(360px, calc(100vw - 32px));
+  transform: translateY(8px);
   z-index: 31;
-  max-width: min(360px, calc(100vw - 32px));
   padding: 12px 16px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -152,7 +157,7 @@ body {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateX(-50%) translateY(0);
+  transform: translateY(0);
   transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0s;
 }
 
