@@ -120,7 +120,9 @@
       el.classList.remove('is-solo');
       if (elements.lastIconKey !== 'none') {
         el.innerHTML = '';
+        el.dataset.iconShape = '';
         elements.lastIconKey = 'none';
+        elements.lastFitKey = '';
       }
       return false;
     }

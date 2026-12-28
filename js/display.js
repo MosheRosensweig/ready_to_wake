@@ -14,6 +14,7 @@
   const installHint = document.getElementById('install-hint');
   const fullscreenBtn = document.getElementById('btn-fullscreen');
   const installBtn = document.getElementById('btn-install-app');
+  const reloadBtn = document.getElementById('btn-reload-app');
   const fullscreenBtnLabel = document.getElementById('fullscreen-btn-label');
   const fullscreenIconEnter = document.getElementById('fullscreen-icon-enter');
   const fullscreenIconExit = document.getElementById('fullscreen-icon-exit');
@@ -286,9 +287,42 @@
     if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
       return;
     }
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloadingForUpdate = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloadingForUpdate) {
+        reloadingForUpdate = true;
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
+      // Check for deployed app updates on startup and every 5 minutes.
+      if (reg && typeof reg.update === 'function') {
+        setInterval(() => {
+          reg.update().catch(() => {});
+        }, 5 * 60 * 1000);
+      }
+    }).catch(() => {
       // Non-fatal; app runs normally without SW.
     });
+  }
+
+  async function forceReloadPage() {
+    hideDisplayActions();
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+        const reg = await navigator.serviceWorker.getRegistration('./');
+        if (reg && typeof reg.update === 'function') {
+          await Promise.race([
+            reg.update().catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, 1200))
+          ]);
+        }
+      }
+    } catch (_) {
+      // Fall through to reload.
+    }
+    window.location.reload();
   }
 
   // Event wiring for reliability on older Android browsers.
@@ -339,13 +373,17 @@
   function syncActionButtonsVisibility() {
     const canFs = Boolean(fullscreenBtn) && isFullscreenSupported();
     const canInstall = shouldShowInstallButton();
+    const canReload = Boolean(reloadBtn);
     if (fullscreenBtn) {
       fullscreenBtn.classList.toggle('is-hidden', !canFs);
     }
     if (installBtn) {
       installBtn.classList.toggle('is-hidden', !canInstall);
     }
-    return canFs || canInstall;
+    if (reloadBtn) {
+      reloadBtn.classList.toggle('is-hidden', !canReload);
+    }
+    return canFs || canInstall || canReload;
   }
 
   function hideDisplayActions() {
@@ -492,6 +530,17 @@
       handleInstallClick();
     });
     installBtn.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      requestWakeLock();
+    });
+  }
+
+  if (reloadBtn) {
+    reloadBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      forceReloadPage();
+    });
+    reloadBtn.addEventListener('pointerdown', (event) => {
       event.stopPropagation();
       requestWakeLock();
     });
