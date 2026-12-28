@@ -362,7 +362,7 @@ function writeStateToSheet_(state) {
       [prefix + '.clock.opacity', String(Math.round(p.clock.opacity * 100) / 100), 'number', 'Clock opacity (0.1 to 1.0) during ' + label + ' phase', ts],
       [prefix + '.clock.showSeconds', String(Boolean(p.clock.showSeconds)), 'boolean', 'Show seconds during ' + label + ' phase', ts],
       [prefix + '.clock.font', sanitizeSheetText_(p.clock.font || 'rounded'), 'string', 'Clock font during ' + label + ' phase', ts],
-      [prefix + '.clock.scale', String(Math.round((Number(p.clock.scale) || 1) * 100) / 100), 'number', 'Clock size multiplier (0.5 to 1.5) during ' + label + ' phase', ts],
+      [prefix + '.clock.scale', String(Math.round((Number(p.clock.scale) || 1) * 100) / 100), 'number', 'Clock size multiplier (0.5 to 3.0) during ' + label + ' phase', ts],
       [prefix + '.clock.style', sanitizeSheetText_(p.clock.style || 'solid'), 'string', 'Clock style during ' + label + ' phase', ts],
       [prefix + '.clock.glow', sanitizeSheetText_(p.clock.glow || 'none'), 'string', 'Clock glow during ' + label + ' phase', ts]
     );
@@ -481,8 +481,8 @@ function validateClock_(clockRaw, defaults, label, errors, requireObject) {
   var scale = clockRaw.scale !== undefined && clockRaw.scale !== null && String(clockRaw.scale).trim() !== ''
     ? Number(clockRaw.scale)
     : defaults.scale;
-  if (!isFinite(scale) || scale < 0.5 || scale > 1.5) {
-    errors.push(label + ' clock.scale must be between 0.5 and 1.5.');
+  if (!isFinite(scale) || scale < 0.5 || scale > 3) {
+    errors.push(label + ' clock.scale must be between 0.5 and 3.');
   }
 
   var style = clockRaw.style !== undefined && clockRaw.style !== null && String(clockRaw.style).trim() !== ''

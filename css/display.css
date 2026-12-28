@@ -29,27 +29,31 @@ body {
   transition: none !important;
 }
 
-/* Large, crisp bedroom readability across portrait & landscape phones */
+/* Large, crisp bedroom readability across portrait & landscape phones.
+ * Scale can push up to 300% and ClockView.fitClockToContainer keeps it inside the viewport. */
 .display-stage .rtw-clock {
-  --clock-base-size: clamp(2.8rem, min(19vw, 31vh), 13.5rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 23vw);
-  max-width: 94vw;
+  --clock-base-size: clamp(2.8rem, min(19vw, 31vh), 28rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 .display-stage .rtw-clock.has-seconds {
-  --clock-base-size: clamp(2.3rem, min(15vw, 27vh), 11rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 17.5vw);
+  --clock-base-size: clamp(2.3rem, min(15vw, 27vh), 22rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 @media (orientation: landscape) {
   .display-stage .rtw-clock {
-    --clock-base-size: clamp(3.2rem, min(21vw, 42vh), 15rem);
-    font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 26vw);
+    --clock-base-size: clamp(3.2rem, min(21vw, 42vh), 34rem);
+    font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+    flex-shrink: 0;
   }
 
   .display-stage .rtw-clock.has-seconds {
-    --clock-base-size: clamp(2.6rem, min(16vw, 37vh), 12.5rem);
-    font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 20vw);
+    --clock-base-size: clamp(2.6rem, min(16vw, 37vh), 26rem);
+    font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+    flex-shrink: 0;
   }
 }
 

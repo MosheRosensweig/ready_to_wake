@@ -26,7 +26,7 @@ phase.red.clock.color,#FFFFFF,string,Clock text HEX color during Red phase,2026-
 phase.red.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.showSeconds,false,boolean,Show seconds during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.font,rounded,string,Clock font during Red phase,2026-12-27T21:00:00.000Z
-phase.red.clock.scale,1,number,Clock size multiplier (0.5 to 1.5) during Red phase,2026-12-27T21:00:00.000Z
+phase.red.clock.scale,1,number,Clock size multiplier (0.5 to 3.0) during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.style,solid,string,Clock style during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.glow,none,string,Clock glow during Red phase,2026-12-27T21:00:00.000Z
 phase.yellow.label,Yellow,string,Display name for Yellow phase,2026-12-27T21:00:00.000Z
@@ -39,7 +39,7 @@ phase.yellow.clock.color,#FFFFFF,string,Clock text HEX color during Yellow phase
 phase.yellow.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.showSeconds,false,boolean,Show seconds during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.font,rounded,string,Clock font during Yellow phase,2026-12-27T21:00:00.000Z
-phase.yellow.clock.scale,1,number,Clock size multiplier (0.5 to 1.5) during Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.clock.scale,1,number,Clock size multiplier (0.5 to 3.0) during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.style,solid,string,Clock style during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.glow,none,string,Clock glow during Yellow phase,2026-12-27T21:00:00.000Z
 phase.green.label,Green,string,Display name for Green phase,2026-12-27T21:00:00.000Z
@@ -52,6 +52,6 @@ phase.green.clock.color,#FFFFFF,string,Clock text HEX color during Green phase,2
 phase.green.clock.opacity,1,number,Clock opacity (0.1 to 1.0) during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.showSeconds,false,boolean,Show seconds during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.font,rounded,string,Clock font during Green phase,2026-12-27T21:00:00.000Z
-phase.green.clock.scale,1,number,Clock size multiplier (0.5 to 1.5) during Green phase,2026-12-27T21:00:00.000Z
+phase.green.clock.scale,1,number,Clock size multiplier (0.5 to 3.0) during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.style,solid,string,Clock style during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.glow,none,string,Clock glow during Green phase,2026-12-27T21:00:00.000Z

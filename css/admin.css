@@ -293,12 +293,14 @@ body[data-mode="advanced"] .simple-only {
 
 .standby-preview-screen .rtw-clock {
   --clock-base-size: 1.05rem;
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 1.55rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 .standby-preview-screen .rtw-clock.has-seconds {
   --clock-base-size: 0.82rem;
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 1.18rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 .standby-preview-copy {
@@ -362,12 +364,14 @@ body[data-mode="advanced"] .simple-only {
 
 .phase-inline-preview .rtw-clock {
   --clock-base-size: clamp(1.4rem, 5.5vw, 2.5rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 3.4rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 .phase-inline-preview .rtw-clock.has-seconds {
   --clock-base-size: clamp(1.1rem, 4.4vw, 2rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 2.75rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 /* Layout mode rules */
@@ -723,13 +727,15 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 
 .preview-screen .rtw-clock {
   --clock-base-size: clamp(1.1rem, 4.4vw, 1.85rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 2.35rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
   transition: opacity 0.25s ease, color 0.25s ease, text-shadow 0.25s ease, background-color 0.25s ease, visibility 0s linear 0s;
 }
 
 .preview-screen .rtw-clock.has-seconds {
   --clock-base-size: clamp(0.85rem, 3.4vw, 1.4rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 1.78rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 @media (min-width: 720px) {
@@ -1406,6 +1412,57 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
   cursor: pointer;
 }
 
+.slider-val-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  min-width: 60px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-control);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.slider-val-wrap:hover {
+  border-color: var(--border-strong);
+}
+
+.slider-val-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.slider-val-input {
+  width: 3.1ch;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.slider-val-input::-webkit-outer-spin-button,
+.slider-val-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.slider-val-unit {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
 .slider-val {
   min-width: 42px;
   text-align: right;
@@ -1687,14 +1744,15 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 }
 
 .demo-overlay .rtw-clock {
-  --clock-base-size: clamp(2.8rem, min(19vw, 31vh), 12.5rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 23vw);
-  max-width: 94vw;
+  --clock-base-size: clamp(2.8rem, min(19vw, 31vh), 28rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 .demo-overlay .rtw-clock.has-seconds {
-  --clock-base-size: clamp(2.2rem, min(15vw, 26vh), 10.5rem);
-  font-size: min(calc(var(--clock-base-size) * var(--clock-scale, 1)), 17.5vw);
+  --clock-base-size: clamp(2.2rem, min(15vw, 26vh), 22rem);
+  font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
+  flex-shrink: 0;
 }
 
 .demo-badge {

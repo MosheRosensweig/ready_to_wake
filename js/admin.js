@@ -164,6 +164,7 @@
     if (tabId === 'sync' && dom.syncDetails) {
       dom.syncDetails.open = true;
     }
+    requestAnimationFrame(fitAllAdminClocks);
   }
 
   function applyLayoutMode(mode) {
@@ -195,6 +196,7 @@
     try {
       localStorage.setItem(LAYOUT_STORAGE_KEY, valid);
     } catch (_) {}
+    requestAnimationFrame(fitAllAdminClocks);
   }
 
   function wireCollapseHeader(headEl, sectionEl, key) {
@@ -208,6 +210,9 @@
       const isCollapsed = collapsedSections.has(key);
       sectionEl.classList.toggle('is-collapsed', isCollapsed);
       headEl.setAttribute('aria-expanded', String(!isCollapsed));
+      if (!isCollapsed) {
+        requestAnimationFrame(fitAllAdminClocks);
+      }
     };
     headEl.addEventListener('click', toggle);
     headEl.addEventListener('keydown', (e) => {
@@ -221,6 +226,77 @@
 
   let blackPanelRef = null;
   let blackPreviewRef = null;
+
+  function fitAllAdminClocks() {
+    for (const id of Schema.PHASE_IDS) {
+      if (previewRefs[id] && previewRefs[id].clockEls) ClockView.fitClockToContainer(previewRefs[id].clockEls);
+      if (phaseRefs[id] && phaseRefs[id].inlineClockEls) ClockView.fitClockToContainer(phaseRefs[id].inlineClockEls);
+    }
+    if (blackPreviewRef && blackPreviewRef.clockEls) ClockView.fitClockToContainer(blackPreviewRef.clockEls);
+    if (blackPanelRef && blackPanelRef.inlineClockEls) ClockView.fitClockToContainer(blackPanelRef.inlineClockEls);
+    if (demo.open) ClockView.fitClockToContainer(demoClockEls);
+  }
+
+  function createSliderValControl(slider, min, max, ariaLabel, onCommit) {
+    const wrap = document.createElement('span');
+    wrap.className = 'slider-val-wrap';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.className = 'slider-val-input';
+    input.inputMode = 'numeric';
+    input.min = String(min);
+    input.max = String(max);
+    input.step = '1';
+    input.setAttribute('aria-label', `${ariaLabel} percent`);
+    const unit = document.createElement('span');
+    unit.className = 'slider-val-unit';
+    unit.setAttribute('aria-hidden', 'true');
+    unit.textContent = '%';
+    wrap.appendChild(input);
+    wrap.appendChild(unit);
+
+    const commit = () => {
+      const cleaned = String(input.value || '').trim().replace(/%$/, '');
+      if (cleaned === '') {
+        input.value = slider.value;
+        return;
+      }
+      const parsed = Number(cleaned);
+      if (!Number.isFinite(parsed)) {
+        input.value = slider.value;
+        return;
+      }
+      const clamped = Math.max(min, Math.min(max, Math.round(parsed)));
+      const prev = Number(slider.value);
+      slider.value = String(clamped);
+      input.value = String(clamped);
+      if (clamped !== prev) {
+        onCommit(clamped);
+      }
+    };
+
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commit();
+        input.blur();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        input.value = slider.value;
+        input.blur();
+      }
+    });
+    input.addEventListener('blur', commit);
+
+    return { wrap, input };
+  }
+
+  function syncSliderVal(input, pct) {
+    if (input && document.activeElement !== input) {
+      input.value = String(pct);
+    }
+  }
 
   function createBgBrightnessControl(id, labelName, getTargetFn) {
     const field = document.createElement('div');
@@ -239,18 +315,20 @@
     slider.max = '100';
     slider.step = '1';
     slider.setAttribute('aria-label', `${labelName} background brightness`);
-    const val = document.createElement('span');
-    val.className = 'slider-val';
+    const applyPct = (pct) => {
+      getTargetFn().backgroundBrightness = Math.round(pct) / 100;
+      onDraftChanged();
+    };
+    const { wrap: valWrap, input: val } = createSliderValControl(slider, 0, 100, `${labelName} background brightness`, applyPct);
     sliderRow.appendChild(slider);
-    sliderRow.appendChild(val);
+    sliderRow.appendChild(valWrap);
     field.appendChild(label);
     field.appendChild(sliderRow);
 
     slider.addEventListener('input', () => {
       const pct = Number(slider.value);
-      getTargetFn().backgroundBrightness = Math.round(pct) / 100;
-      val.textContent = `${Math.round(pct)}%`;
-      onDraftChanged();
+      val.value = String(Math.round(pct));
+      applyPct(pct);
     });
 
     return { field, slider, val };
@@ -390,10 +468,19 @@
     opacitySlider.min = '10';
     opacitySlider.max = '100';
     opacitySlider.step = '1';
-    const opacityVal = document.createElement('span');
-    opacityVal.className = 'slider-val';
+    const applyOpacityPct = (pct) => {
+      getClockFn().opacity = Math.round(pct) / 100;
+      onDraftChanged();
+    };
+    const { wrap: opacityValWrap, input: opacityVal } = createSliderValControl(
+      opacitySlider,
+      10,
+      100,
+      `${labelName} clock brightness`,
+      applyOpacityPct
+    );
     sliderRow.appendChild(opacitySlider);
-    sliderRow.appendChild(opacityVal);
+    sliderRow.appendChild(opacityValWrap);
     opacityField.appendChild(opacityLabel);
     opacityField.appendChild(sliderRow);
 
@@ -405,17 +492,27 @@
     sizeLabel.textContent = 'Clock size';
     const sizeSliderRow = document.createElement('div');
     sizeSliderRow.className = 'slider-row';
+    const sizeMaxPct = Math.round(Schema.MAX_CLOCK_SCALE * 100);
     const sizeSlider = document.createElement('input');
     sizeSlider.type = 'range';
     sizeSlider.className = 'slider';
     sizeSlider.id = `clock-size-${id}`;
-    sizeSlider.min = '50';
-    sizeSlider.max = '150';
-    sizeSlider.step = '5';
-    const sizeVal = document.createElement('span');
-    sizeVal.className = 'slider-val';
+    sizeSlider.min = String(Math.round(Schema.MIN_CLOCK_SCALE * 100));
+    sizeSlider.max = String(sizeMaxPct);
+    sizeSlider.step = '1';
+    const applySizePct = (pct) => {
+      getClockFn().scale = Math.round(pct) / 100;
+      onDraftChanged();
+    };
+    const { wrap: sizeValWrap, input: sizeVal } = createSliderValControl(
+      sizeSlider,
+      Math.round(Schema.MIN_CLOCK_SCALE * 100),
+      sizeMaxPct,
+      `${labelName} clock size`,
+      applySizePct
+    );
     sizeSliderRow.appendChild(sizeSlider);
-    sizeSliderRow.appendChild(sizeVal);
+    sizeSliderRow.appendChild(sizeValWrap);
     sizeField.appendChild(sizeLabel);
     sizeField.appendChild(sizeSliderRow);
 
@@ -533,15 +630,13 @@
     });
     opacitySlider.addEventListener('input', () => {
       const pct = Number(opacitySlider.value);
-      getClockFn().opacity = Math.round(pct) / 100;
-      opacityVal.textContent = `${Math.round(pct)}%`;
-      onDraftChanged();
+      opacityVal.value = String(Math.round(pct));
+      applyOpacityPct(pct);
     });
     sizeSlider.addEventListener('input', () => {
       const pct = Number(sizeSlider.value);
-      getClockFn().scale = Math.round(pct) / 100;
-      sizeVal.textContent = `${Math.round(pct)}%`;
-      onDraftChanged();
+      sizeVal.value = String(Math.round(pct));
+      applySizePct(pct);
     });
     fontSelect.addEventListener('change', () => {
       getClockFn().font = fontSelect.value;
@@ -599,10 +694,10 @@
     ref.cHex.classList.remove('is-invalid');
     const pct = Math.round(clockCfg.opacity * 100);
     ref.opacitySlider.value = String(pct);
-    ref.opacityVal.textContent = `${pct}%`;
+    syncSliderVal(ref.opacityVal, pct);
     const sizePct = Math.round((Number(clockCfg.scale) || 1) * 100);
     ref.sizeSlider.value = String(sizePct);
-    ref.sizeVal.textContent = `${sizePct}%`;
+    syncSliderVal(ref.sizeVal, sizePct);
     ref.fontSelect.value = clockCfg.font || 'rounded';
     ref.styleSelect.value = clockCfg.style || 'solid';
     ref.showSeconds.checked = Boolean(clockCfg.showSeconds);
@@ -625,8 +720,8 @@
       el.classList.toggle('is-active', hex.toUpperCase() === clockCfg.color.toUpperCase());
     });
     ref.details.classList.toggle('is-disabled', !clockCfg.enabled);
-    ref.opacityVal.textContent = `${Math.round(clockCfg.opacity * 100)}%`;
-    ref.sizeVal.textContent = `${Math.round((Number(clockCfg.scale) || 1) * 100)}%`;
+    syncSliderVal(ref.opacityVal, Math.round(clockCfg.opacity * 100));
+    syncSliderVal(ref.sizeVal, Math.round((Number(clockCfg.scale) || 1) * 100));
     if (ref.moreSummary) ref.moreSummary.textContent = buildClockSummary(clockCfg);
     ref.glowBtns.forEach(({ id: glowId, el }) => {
       el.classList.toggle('is-active', glowId === (clockCfg.glow || 'none'));
@@ -1353,10 +1448,19 @@
       opacitySlider.min = '10';
       opacitySlider.max = '100';
       opacitySlider.step = '1';
-      const opacityVal = document.createElement('span');
-      opacityVal.className = 'slider-val';
+      const applyOpacityPct = (pct) => {
+        draftConfig.schedule.phases[id].clock.opacity = Math.round(pct) / 100;
+        onDraftChanged();
+      };
+      const { wrap: opacityValWrap, input: opacityVal } = createSliderValControl(
+        opacitySlider,
+        10,
+        100,
+        `${meta.label} clock brightness`,
+        applyOpacityPct
+      );
       sliderRow.appendChild(opacitySlider);
-      sliderRow.appendChild(opacityVal);
+      sliderRow.appendChild(opacityValWrap);
       opacityField.appendChild(opacityLabel);
       opacityField.appendChild(sliderRow);
 
@@ -1369,17 +1473,28 @@
       sizeLabel.textContent = 'Clock size';
       const sizeSliderRow = document.createElement('div');
       sizeSliderRow.className = 'slider-row';
+      const sizeMinPct = Math.round(Schema.MIN_CLOCK_SCALE * 100);
+      const sizeMaxPct = Math.round(Schema.MAX_CLOCK_SCALE * 100);
       const sizeSlider = document.createElement('input');
       sizeSlider.type = 'range';
       sizeSlider.className = 'slider';
       sizeSlider.id = `clock-size-${id}`;
-      sizeSlider.min = '50';
-      sizeSlider.max = '150';
-      sizeSlider.step = '5';
-      const sizeVal = document.createElement('span');
-      sizeVal.className = 'slider-val';
+      sizeSlider.min = String(sizeMinPct);
+      sizeSlider.max = String(sizeMaxPct);
+      sizeSlider.step = '1';
+      const applySizePct = (pct) => {
+        draftConfig.schedule.phases[id].clock.scale = Math.round(pct) / 100;
+        onDraftChanged();
+      };
+      const { wrap: sizeValWrap, input: sizeVal } = createSliderValControl(
+        sizeSlider,
+        sizeMinPct,
+        sizeMaxPct,
+        `${meta.label} clock size`,
+        applySizePct
+      );
       sizeSliderRow.appendChild(sizeSlider);
-      sizeSliderRow.appendChild(sizeVal);
+      sizeSliderRow.appendChild(sizeValWrap);
       sizeField.appendChild(sizeLabel);
       sizeField.appendChild(sizeSliderRow);
 
@@ -1504,16 +1619,14 @@
 
       opacitySlider.addEventListener('input', () => {
         const pct = Number(opacitySlider.value);
-        draftConfig.schedule.phases[id].clock.opacity = Math.round(pct) / 100;
-        opacityVal.textContent = `${Math.round(pct)}%`;
-        onDraftChanged();
+        opacityVal.value = String(Math.round(pct));
+        applyOpacityPct(pct);
       });
 
       sizeSlider.addEventListener('input', () => {
         const pct = Number(sizeSlider.value);
-        draftConfig.schedule.phases[id].clock.scale = Math.round(pct) / 100;
-        sizeVal.textContent = `${Math.round(pct)}%`;
-        onDraftChanged();
+        sizeVal.value = String(Math.round(pct));
+        applySizePct(pct);
       });
 
       fontSelect.addEventListener('change', () => {
@@ -1611,7 +1724,7 @@
       blackPanelRef.bgHex.classList.remove('is-invalid');
       const sbBgPct = getBgBrightnessPct(standby);
       blackPanelRef.bgBrightnessSlider.value = String(sbBgPct);
-      blackPanelRef.bgBrightnessVal.textContent = `${sbBgPct}%`;
+      syncSliderVal(blackPanelRef.bgBrightnessVal, sbBgPct);
       syncClockControls(blackPanelRef.clockRef, standby.clock);
     }
 
@@ -1629,7 +1742,7 @@
       pRef.bgHex.classList.remove('is-invalid');
       const bgPct = getBgBrightnessPct(p);
       pRef.bgBrightnessSlider.value = String(bgPct);
-      pRef.bgBrightnessVal.textContent = `${bgPct}%`;
+      syncSliderVal(pRef.bgBrightnessVal, bgPct);
 
       pRef.clockEnabled.checked = Boolean(p.clock.enabled);
       pRef.cPicker.value = p.clock.color;
@@ -1638,11 +1751,11 @@
 
       const pct = Math.round(p.clock.opacity * 100);
       pRef.opacitySlider.value = String(pct);
-      pRef.opacityVal.textContent = `${pct}%`;
+      syncSliderVal(pRef.opacityVal, pct);
 
       const sizePct = Math.round((Number(p.clock.scale) || 1) * 100);
       pRef.sizeSlider.value = String(sizePct);
-      pRef.sizeVal.textContent = `${sizePct}%`;
+      syncSliderVal(pRef.sizeVal, sizePct);
       pRef.fontSelect.value = p.clock.font || 'rounded';
       pRef.styleSelect.value = p.clock.style || 'solid';
       pRef.showSeconds.checked = Boolean(p.clock.showSeconds);
@@ -1800,7 +1913,7 @@
         ? `${remainingMins > 0 ? Schedule.formatDuration(remainingMins) : '0m'} · ${sbClock.enabled ? `Clock ${Math.round(sbClock.opacity * 100)}%` : 'No clock'}`
         : `Off (${lastPhase.label})`;
       blackPanelRef.bgPickerWrap.style.backgroundColor = sbBgEff;
-      blackPanelRef.bgBrightnessVal.textContent = `${sbBgPct}%`;
+      syncSliderVal(blackPanelRef.bgBrightnessVal, sbBgPct);
       blackPanelRef.bgPresetBtns.forEach(({ hex, el }) => {
         el.classList.toggle('is-active', hex.toUpperCase() === standby.backgroundColor.toUpperCase());
       });
@@ -1867,7 +1980,7 @@
         ? `${Schedule.formatDuration(p.durationMinutes)}${bgPct < 100 ? ` · Bg ${bgPct}%` : ''} · ${p.clock.enabled ? `Clock ${Math.round(p.clock.opacity * 100)}%` : 'No clock'}`
         : 'Invalid';
       cr.bgPickerWrap.style.backgroundColor = effectiveBg;
-      cr.bgBrightnessVal.textContent = `${bgPct}%`;
+      syncSliderVal(cr.bgBrightnessVal, bgPct);
       cr.cPickerWrap.style.backgroundColor = p.clock.color;
 
       cr.bgPresetBtns.forEach(({ hex, el }) => {
@@ -1878,8 +1991,8 @@
       });
 
       cr.details.classList.toggle('is-disabled', !p.clock.enabled);
-      cr.opacityVal.textContent = `${Math.round(p.clock.opacity * 100)}%`;
-      cr.sizeVal.textContent = `${Math.round((Number(p.clock.scale) || 1) * 100)}%`;
+      syncSliderVal(cr.opacityVal, Math.round(p.clock.opacity * 100));
+      syncSliderVal(cr.sizeVal, Math.round((Number(p.clock.scale) || 1) * 100));
       if (cr.moreSummary) {
         if (!p.clock.enabled) {
           cr.moreSummary.textContent = 'Clock off';
@@ -2196,6 +2309,7 @@
     dom.demoOverlay.style.backgroundColor = getEffectiveBg(seg.phase);
     demoClockEls.wrapper.classList.toggle('has-seconds', Boolean(seg.phase.clock.enabled && seg.phase.clock.showSeconds));
     ClockView.applyClockState(demoClockEls, seg.phase.clock, Date.now(), tz);
+    requestAnimationFrame(() => ClockView.fitClockToContainer(demoClockEls));
     if (instant) {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -2631,6 +2745,9 @@
     const sec = head.closest('.view-section');
     if (sec) wireCollapseHeader(head, sec, key);
   });
+
+  window.addEventListener('resize', fitAllAdminClocks);
+  window.addEventListener('orientationchange', () => setTimeout(fitAllAdminClocks, 80));
 
   // Bootstrap
   registerServiceWorker();

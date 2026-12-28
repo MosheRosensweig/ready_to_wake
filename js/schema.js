@@ -21,7 +21,7 @@
   const MIN_CLOCK_OPACITY = 0.1;
   const MAX_CLOCK_OPACITY = 1;
   const MIN_CLOCK_SCALE = 0.5;
-  const MAX_CLOCK_SCALE = 1.5;
+  const MAX_CLOCK_SCALE = 3;
   const MIN_BG_BRIGHTNESS = 0;
   const MAX_BG_BRIGHTNESS = 1;
   const DEFAULT_BG_BRIGHTNESS = 0.68;
@@ -697,7 +697,7 @@
         [`${prefix}.clock.opacity`, String(Math.round(phase.clock.opacity * 100) / 100), 'number', `Clock opacity (0.1 to 1.0) during ${label} phase`, ts],
         [`${prefix}.clock.showSeconds`, String(Boolean(phase.clock.showSeconds)), 'boolean', `Show seconds during ${label} phase`, ts],
         [`${prefix}.clock.font`, phase.clock.font || DEFAULT_CLOCK_APPEARANCE.font, 'string', `Clock font (${CLOCK_FONT_IDS.join(', ')}) during ${label} phase`, ts],
-        [`${prefix}.clock.scale`, String(Math.round((Number(phase.clock.scale) || DEFAULT_CLOCK_APPEARANCE.scale) * 100) / 100), 'number', `Clock size multiplier (0.5 to 1.5) during ${label} phase`, ts],
+        [`${prefix}.clock.scale`, String(Math.round((Number(phase.clock.scale) || DEFAULT_CLOCK_APPEARANCE.scale) * 100) / 100), 'number', `Clock size multiplier (0.5 to 3.0) during ${label} phase`, ts],
         [`${prefix}.clock.style`, phase.clock.style || DEFAULT_CLOCK_APPEARANCE.style, 'string', `Clock style (${CLOCK_STYLE_IDS.join(', ')}) during ${label} phase`, ts],
         [`${prefix}.clock.glow`, phase.clock.glow || DEFAULT_CLOCK_APPEARANCE.glow, 'string', `Clock glow (${CLOCK_GLOW_IDS.join(', ')}) during ${label} phase`, ts]
       );

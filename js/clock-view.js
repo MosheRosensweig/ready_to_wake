@@ -34,7 +34,27 @@
     wrapper.appendChild(time);
     wrapper.appendChild(period);
 
-    return { wrapper, main, seconds, period, lastAppearanceKey: '' };
+    return { wrapper, main, seconds, period, lastAppearanceKey: '', lastFitKey: '' };
+  }
+
+  function fitClockToContainer(elements) {
+    if (!elements || !elements.wrapper) return;
+    const { wrapper } = elements;
+    if (wrapper.classList.contains('is-hidden')) return;
+    const container = wrapper.closest('.display-stage, .demo-overlay, .preview-screen, .standby-preview-screen, .phase-inline-preview') || wrapper.parentElement;
+    if (!container) return;
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+    const ww = wrapper.offsetWidth;
+    const wh = wrapper.offsetHeight;
+    if (!cw || !ch || !ww || !wh) return;
+
+    const isDemo = container.classList.contains('demo-overlay');
+    const isDisplay = container.classList.contains('display-stage');
+    const maxW = cw * (isDisplay || isDemo ? 0.94 : 0.90);
+    const maxH = ch * (isDemo ? 0.72 : (isDisplay ? 0.90 : 0.84));
+    const ratio = Math.min(1, maxW / ww, maxH / wh);
+    wrapper.style.transform = ratio < 0.995 ? `scale(${ratio.toFixed(4)})` : '';
   }
 
   function isLightColor(hex) {
@@ -104,12 +124,19 @@
       period.textContent = parts.dayPeriod;
     }
 
+    const fitKey = `${appearanceKey}|${mainText.length}|${Boolean(clockCfg.showSeconds)}`;
+    if (elements.lastFitKey !== fitKey) {
+      elements.lastFitKey = fitKey;
+      fitClockToContainer(elements);
+    }
+
     return true;
   }
 
   root.RTW = root.RTW || {};
   root.RTW.ClockView = {
     createClockElements,
-    applyClockState
+    applyClockState,
+    fitClockToContainer
   };
 })(window);

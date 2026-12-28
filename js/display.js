@@ -364,8 +364,20 @@
     });
   }
 
-  document.addEventListener('fullscreenchange', updateFullscreenButtonLabel);
-  document.addEventListener('webkitfullscreenchange', updateFullscreenButtonLabel);
+  document.addEventListener('fullscreenchange', () => {
+    updateFullscreenButtonLabel();
+    requestAnimationFrame(() => ClockView.fitClockToContainer(clockEls));
+  });
+  document.addEventListener('webkitfullscreenchange', () => {
+    updateFullscreenButtonLabel();
+    requestAnimationFrame(() => ClockView.fitClockToContainer(clockEls));
+  });
+  window.addEventListener('resize', () => {
+    ClockView.fitClockToContainer(clockEls);
+  });
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => ClockView.fitClockToContainer(clockEls), 80);
+  });
 
   // Some mobile browsers require a user gesture before allowing Wake Lock.
   // Tapping the display stage also reveals the Full Screen button for 5 seconds.
