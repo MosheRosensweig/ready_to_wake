@@ -24,6 +24,7 @@
   const MAX_CLOCK_SCALE = 1.5;
   const MIN_BG_BRIGHTNESS = 0;
   const MAX_BG_BRIGHTNESS = 1;
+  const DEFAULT_BG_BRIGHTNESS = 0.68;
 
   const CLOCK_FONTS = [
     { id: 'rounded', label: 'Rounded' },
@@ -62,7 +63,7 @@
   const DEFAULT_STANDBY = {
     mode: 'color',
     backgroundColor: '#000000',
-    backgroundBrightness: 1,
+    backgroundBrightness: DEFAULT_BG_BRIGHTNESS,
     presets: ['#000000', '#0A0E17', '#0F172A', '#1E1B4B', '#1C1917'],
     clock: {
       enabled: true,
@@ -202,7 +203,7 @@
         order: meta.order,
         durationMinutes: meta.defaultDuration,
         backgroundColor: meta.defaultBackground,
-        backgroundBrightness: 1,
+        backgroundBrightness: DEFAULT_BG_BRIGHTNESS,
         clock: {
           enabled: meta.defaultClock.enabled,
           color: meta.defaultClock.color,
@@ -515,7 +516,7 @@
 
       const bgBrightnessRaw = pRaw.backgroundBrightness !== undefined && pRaw.backgroundBrightness !== null && String(pRaw.backgroundBrightness).trim() !== ''
         ? parseStrictNumber(pRaw.backgroundBrightness)
-        : 1;
+        : DEFAULT_BG_BRIGHTNESS;
       if (bgBrightnessRaw === null || bgBrightnessRaw < MIN_BG_BRIGHTNESS || bgBrightnessRaw > MAX_BG_BRIGHTNESS) {
         errors.push(`${meta.label} background brightness must be between 0% and 100%.`);
       }
@@ -542,7 +543,7 @@
         order,
         durationMinutes: durRaw !== null ? Math.round(durRaw) : meta.defaultDuration,
         backgroundColor: bgColor || meta.defaultBackground,
-        backgroundBrightness: bgBrightnessRaw !== null ? Math.round(bgBrightnessRaw * 100) / 100 : 1,
+        backgroundBrightness: bgBrightnessRaw !== null ? Math.round(bgBrightnessRaw * 100) / 100 : DEFAULT_BG_BRIGHTNESS,
         clock: clockNormalized
       };
     }
@@ -596,7 +597,7 @@
         order: p.order,
         durationMinutes: p.durationMinutes,
         backgroundColor: p.backgroundColor,
-        backgroundBrightness: Math.round((Number.isFinite(bgB) ? bgB : 1) * 100) / 100,
+        backgroundBrightness: Math.round((Number.isFinite(bgB) ? bgB : DEFAULT_BG_BRIGHTNESS) * 100) / 100,
         clock: {
           enabled: Boolean(p.clock.enabled),
           color: p.clock.color,
@@ -671,7 +672,7 @@
       ['schedule.startTime', config.schedule.startTime, 'string', 'Daily cycle start time (24h HH:MM)', ts],
       ['schedule.standby.mode', standby.mode || DEFAULT_STANDBY.mode, 'string', 'Outside-cycle mode (last-phase or color)', ts],
       ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY.backgroundColor, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts],
-      ['schedule.standby.backgroundBrightness', String(Math.round((Number.isFinite(Number(standby.backgroundBrightness)) ? Number(standby.backgroundBrightness) : 1) * 100) / 100), 'number', 'Outside-cycle background brightness (0 to 1.0)', ts],
+      ['schedule.standby.backgroundBrightness', String(Math.round((Number.isFinite(Number(standby.backgroundBrightness)) ? Number(standby.backgroundBrightness) : DEFAULT_BG_BRIGHTNESS) * 100) / 100), 'number', 'Outside-cycle background brightness (0 to 1.0)', ts],
       ['schedule.standby.clock.enabled', String(Boolean(sbClock.enabled)), 'boolean', 'Show clock outside wake cycle', ts],
       ['schedule.standby.clock.color', sbClock.color || DEFAULT_STANDBY.clock.color, 'string', 'Outside-cycle clock HEX color', ts],
       ['schedule.standby.clock.opacity', String(Math.round((Number(sbClock.opacity) || DEFAULT_STANDBY.clock.opacity) * 100) / 100), 'number', 'Outside-cycle clock opacity (0.1 to 1.0)', ts],
@@ -690,7 +691,7 @@
         [`${prefix}.order`, String(phase.order), 'number', `Sequence order for ${label} phase`, ts],
         [`${prefix}.durationMinutes`, String(phase.durationMinutes), 'number', `Duration of ${label} phase in minutes`, ts],
         [`${prefix}.backgroundColor`, phase.backgroundColor, 'string', `Background HEX color for ${label} phase`, ts],
-        [`${prefix}.backgroundBrightness`, String(Math.round((Number.isFinite(Number(phase.backgroundBrightness)) ? Number(phase.backgroundBrightness) : 1) * 100) / 100), 'number', `Background brightness (0 to 1.0) for ${label} phase`, ts],
+        [`${prefix}.backgroundBrightness`, String(Math.round((Number.isFinite(Number(phase.backgroundBrightness)) ? Number(phase.backgroundBrightness) : DEFAULT_BG_BRIGHTNESS) * 100) / 100), 'number', `Background brightness (0 to 1.0) for ${label} phase`, ts],
         [`${prefix}.clock.enabled`, String(Boolean(phase.clock.enabled)), 'boolean', `Show clock during ${label} phase`, ts],
         [`${prefix}.clock.color`, phase.clock.color, 'string', `Clock text HEX color during ${label} phase`, ts],
         [`${prefix}.clock.opacity`, String(Math.round(phase.clock.opacity * 100) / 100), 'number', `Clock opacity (0.1 to 1.0) during ${label} phase`, ts],
@@ -927,6 +928,7 @@
     MAX_CLOCK_SCALE,
     MIN_BG_BRIGHTNESS,
     MAX_BG_BRIGHTNESS,
+    DEFAULT_BG_BRIGHTNESS,
     CLOCK_FONTS,
     CLOCK_FONT_IDS,
     CLOCK_STYLES,

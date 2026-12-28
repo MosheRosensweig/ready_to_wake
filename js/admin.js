@@ -259,13 +259,13 @@
   function getEffectiveBg(obj) {
     return Schema.applyBrightness(
       obj.backgroundColor,
-      Number.isFinite(Number(obj.backgroundBrightness)) ? Number(obj.backgroundBrightness) : 1
+      Number.isFinite(Number(obj.backgroundBrightness)) ? Number(obj.backgroundBrightness) : Schema.DEFAULT_BG_BRIGHTNESS
     );
   }
 
   function getBgBrightnessPct(obj) {
     const num = Number(obj.backgroundBrightness);
-    return Math.round((Number.isFinite(num) ? num : 1) * 100);
+    return Math.round((Number.isFinite(num) ? num : Schema.DEFAULT_BG_BRIGHTNESS) * 100);
   }
 
   function ensureStandby() {
@@ -273,6 +273,7 @@
       draftConfig.schedule.standby = {
         mode: Schema.DEFAULT_STANDBY.mode,
         backgroundColor: Schema.DEFAULT_STANDBY.backgroundColor,
+        backgroundBrightness: Schema.DEFAULT_BG_BRIGHTNESS,
         clock: Schema.clone(Schema.DEFAULT_STANDBY.clock)
       };
     } else if (!draftConfig.schedule.standby.clock) {

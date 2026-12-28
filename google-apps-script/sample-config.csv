@@ -7,7 +7,7 @@ schedule.id,default,string,Active schedule identifier,2026-12-27T21:00:00.000Z
 schedule.startTime,06:00,string,Daily cycle start time (24h HH:MM),2026-12-27T21:00:00.000Z
 schedule.standby.mode,color,string,Outside-cycle mode (last-phase or color),2026-12-27T21:00:00.000Z
 schedule.standby.backgroundColor,#000000,string,Outside-cycle solid HEX color (when mode=color),2026-12-27T21:00:00.000Z
-schedule.standby.backgroundBrightness,1,number,Outside-cycle background brightness (0 to 1.0),2026-12-27T21:00:00.000Z
+schedule.standby.backgroundBrightness,0.68,number,Outside-cycle background brightness (0 to 1.0),2026-12-27T21:00:00.000Z
 schedule.standby.clock.enabled,true,boolean,Show clock outside wake cycle,2026-12-27T21:00:00.000Z
 schedule.standby.clock.color,#FFFFFF,string,Outside-cycle clock HEX color,2026-12-27T21:00:00.000Z
 schedule.standby.clock.opacity,0.75,number,Outside-cycle clock opacity (0.1 to 1.0),2026-12-27T21:00:00.000Z
@@ -20,7 +20,7 @@ phase.red.label,Red,string,Display name for Red phase,2026-12-27T21:00:00.000Z
 phase.red.order,1,number,Sequence order for Red phase,2026-12-27T21:00:00.000Z
 phase.red.durationMinutes,30,number,Duration of Red phase in minutes,2026-12-27T21:00:00.000Z
 phase.red.backgroundColor,#D93636,string,Background HEX color for Red phase,2026-12-27T21:00:00.000Z
-phase.red.backgroundBrightness,1,number,Background brightness (0 to 1.0) for Red phase,2026-12-27T21:00:00.000Z
+phase.red.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) for Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.enabled,false,boolean,Show clock during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.color,#FFFFFF,string,Clock text HEX color during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Red phase,2026-12-27T21:00:00.000Z
@@ -33,7 +33,7 @@ phase.yellow.label,Yellow,string,Display name for Yellow phase,2026-12-27T21:00:
 phase.yellow.order,2,number,Sequence order for Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.durationMinutes,30,number,Duration of Yellow phase in minutes,2026-12-27T21:00:00.000Z
 phase.yellow.backgroundColor,#F4D34F,string,Background HEX color for Yellow phase,2026-12-27T21:00:00.000Z
-phase.yellow.backgroundBrightness,1,number,Background brightness (0 to 1.0) for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) for Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.enabled,true,boolean,Show clock during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.color,#FFFFFF,string,Clock text HEX color during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Yellow phase,2026-12-27T21:00:00.000Z
@@ -46,7 +46,7 @@ phase.green.label,Green,string,Display name for Green phase,2026-12-27T21:00:00.
 phase.green.order,3,number,Sequence order for Green phase,2026-12-27T21:00:00.000Z
 phase.green.durationMinutes,120,number,Duration of Green phase in minutes,2026-12-27T21:00:00.000Z
 phase.green.backgroundColor,#38A852,string,Background HEX color for Green phase,2026-12-27T21:00:00.000Z
-phase.green.backgroundBrightness,1,number,Background brightness (0 to 1.0) for Green phase,2026-12-27T21:00:00.000Z
+phase.green.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) for Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.enabled,true,boolean,Show clock during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.color,#FFFFFF,string,Clock text HEX color during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.opacity,1,number,Clock opacity (0.1 to 1.0) during Green phase,2026-12-27T21:00:00.000Z
