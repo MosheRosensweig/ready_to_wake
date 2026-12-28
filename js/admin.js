@@ -703,6 +703,120 @@
     });
   }
 
+  function getLayoutFitIssues() {
+    const issues = [];
+    for (const id of Schema.PHASE_IDS) {
+      const p = draftConfig.schedule.phases[id];
+      const meta = Schema.PHASE_META[id];
+      const ic = ensureIcon(p, meta.defaultIconColor);
+      const fit = Schema.checkIconClockFit(ic, p.clock);
+      if (!fit.fits) {
+        issues.push({ id, label: meta.label, fit });
+      }
+    }
+    const standby = ensureStandby();
+    if (standby.mode === 'color') {
+      const sbIcon = ensureIcon(standby, Schema.DEFAULT_STANDBY.defaultIconColor);
+      const sbFit = Schema.checkIconClockFit(sbIcon, standby.clock);
+      if (!sbFit.fits) {
+        issues.push({ id: 'black', label: 'Black', fit: sbFit });
+      }
+    }
+    return issues;
+  }
+
+  function buildFitWarningBox(id, labelName, getOwnerFn, defaultIconColor, onAdjustFn) {
+    const box = document.createElement('div');
+    box.className = 'fit-warning-box is-hidden';
+    box.setAttribute('role', 'alert');
+
+    const title = document.createElement('p');
+    title.className = 'fit-warning-title';
+    title.textContent = `${labelName}: Icon and clock won't fit together`;
+
+    const body = document.createElement('p');
+    body.className = 'fit-warning-body';
+
+    const actions = document.createElement('div');
+    actions.className = 'fit-warning-actions';
+
+    const btnScale = document.createElement('button');
+    btnScale.type = 'button';
+    btnScale.className = 'btn btn-primary btn-sm';
+    btnScale.textContent = 'Scale together';
+
+    const btnClockOff = document.createElement('button');
+    btnClockOff.type = 'button';
+    btnClockOff.className = 'btn btn-secondary btn-sm';
+    btnClockOff.textContent = 'Turn off clock';
+
+    const btnIconOff = document.createElement('button');
+    btnIconOff.type = 'button';
+    btnIconOff.className = 'btn btn-secondary btn-sm';
+    btnIconOff.textContent = 'Turn off icon';
+
+    const btnAdjust = document.createElement('button');
+    btnAdjust.type = 'button';
+    btnAdjust.className = 'btn btn-ghost btn-sm';
+    btnAdjust.textContent = 'Adjust sizes';
+
+    btnScale.addEventListener('click', () => {
+      const owner = getOwnerFn();
+      const ic = ensureIcon(owner, defaultIconColor);
+      const fit = Schema.checkIconClockFit(ic, owner.clock);
+      ic.scale = fit.recommendedIconScale;
+      owner.clock.scale = fit.recommendedClockScale;
+      syncFormFromDraft();
+    });
+    btnClockOff.addEventListener('click', () => {
+      getOwnerFn().clock.enabled = false;
+      syncFormFromDraft();
+    });
+    btnIconOff.addEventListener('click', () => {
+      ensureIcon(getOwnerFn(), defaultIconColor).type = 'none';
+      syncFormFromDraft();
+    });
+    btnAdjust.addEventListener('click', () => {
+      onAdjustFn();
+    });
+
+    actions.appendChild(btnScale);
+    actions.appendChild(btnClockOff);
+    actions.appendChild(btnIconOff);
+    actions.appendChild(btnAdjust);
+    box.appendChild(title);
+    box.appendChild(body);
+    box.appendChild(actions);
+
+    return { box, body, btnScale };
+  }
+
+  function refreshFitWarningBox(fitRef, ownerObj, defaultIconColor, durPillEl) {
+    if (!fitRef) return;
+    const ic = ensureIcon(ownerObj, defaultIconColor);
+    const fit = Schema.checkIconClockFit(ic, ownerObj.clock);
+    if (fit.fits) {
+      fitRef.box.classList.add('is-hidden');
+      if (durPillEl) durPillEl.classList.remove('pill-fit-warn');
+      return;
+    }
+
+    const where = fit.reason === 'both'
+      ? 'portrait and landscape phone screens'
+      : (fit.reason === 'portrait' ? 'a portrait phone screen' : 'a landscape phone screen');
+    const iPct = Math.round(fit.recommendedIconScale * 100);
+    const cPct = Math.round(fit.recommendedClockScale * 100);
+    fitRef.body.textContent = `At these sizes, the icon and clock would overlap or get cut off on ${where}. Choose one below or adjust their sizes before saving.`;
+    fitRef.btnScale.textContent = `Scale together (${iPct}% icon · ${cPct}% clock)`;
+    fitRef.box.classList.remove('is-hidden');
+    if (durPillEl) {
+      durPillEl.classList.add('pill-fit-warn');
+      if (!durPillEl.textContent.includes('⚠')) {
+        durPillEl.textContent = `${durPillEl.textContent} · ⚠ Fit`;
+      }
+    }
+  }
+
   function buildClockControls(id, labelName, descText, getClockFn, iconRef) {
     const enableRow = document.createElement('label');
     enableRow.className = 'toggle-row';
@@ -1332,7 +1446,24 @@
       () => ensureStandby().clock,
       blackIconRef
     );
+    const blackFitRef = buildFitWarningBox(
+      'black',
+      'Black panel',
+      () => ensureStandby(),
+      Schema.DEFAULT_STANDBY.defaultIconColor,
+      () => {
+        if (clockRef.details.classList.contains('is-collapsed')) {
+          clockRef.moreBtn.click();
+        }
+        const el = document.getElementById('icon-size-black');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.focus({ preventScroll: true });
+        }
+      }
+    );
     clockSection.appendChild(clockTitle);
+    clockSection.appendChild(blackFitRef.box);
     clockSection.appendChild(clockRef.fragment);
     modeBody.appendChild(clockSection);
 
@@ -1357,6 +1488,7 @@
       bgBrightnessSlider: bgBrightnessCtrl.slider,
       bgBrightnessVal: bgBrightnessCtrl.val,
       iconRef: blackIconRef,
+      fitRef: blackFitRef,
       clockRef
     };
   }
@@ -2035,7 +2167,25 @@
       );
       details.appendChild(iconRef.section);
 
+      const fitRef = buildFitWarningBox(
+        id,
+        meta.label,
+        () => draftConfig.schedule.phases[id],
+        meta.defaultIconColor,
+        () => {
+          if (details.classList.contains('is-collapsed')) {
+            moreBtn.click();
+          }
+          const el = document.getElementById(`icon-size-${id}`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.focus({ preventScroll: true });
+          }
+        }
+      );
+
       clockSection.appendChild(clockTitle);
+      clockSection.appendChild(fitRef.box);
       clockSection.appendChild(enableRow);
       clockSection.appendChild(moreBtn);
       clockSection.appendChild(details);
@@ -2065,6 +2215,7 @@
         details,
         clockFields,
         iconRef,
+        fitRef,
         cPickerWrap,
         cPicker,
         cHex,
@@ -2378,6 +2529,12 @@
       });
       refreshIconControlsVisual(blackPanelRef.iconRef, sbIcon, Schema.DEFAULT_STANDBY.defaultIconColor);
       refreshClockControlsVisual(blackPanelRef.clockRef, sbClock, sbBgEff, sbIcon);
+      if (isStandbyColor) {
+        refreshFitWarningBox(blackPanelRef.fitRef, standby, Schema.DEFAULT_STANDBY.defaultIconColor, blackPanelRef.durPill);
+      } else if (blackPanelRef.fitRef) {
+        blackPanelRef.fitRef.box.classList.add('is-hidden');
+        blackPanelRef.durPill.classList.remove('pill-fit-warn');
+      }
     }
   }
 
@@ -2459,6 +2616,7 @@
       syncSliderVal(cr.opacityVal, Math.round(p.clock.opacity * 100));
       syncSliderVal(cr.sizeVal, Math.round((Number(p.clock.scale) || 1) * 100));
       refreshIconControlsVisual(cr.iconRef, pIcon, pMeta.defaultIconColor);
+      refreshFitWarningBox(cr.fitRef, p, pMeta.defaultIconColor, cr.durPill);
       if (cr.moreSummary) {
         cr.moreSummary.textContent = buildClockSummary(p.clock, pIcon);
       }
@@ -2479,6 +2637,7 @@
 
   function refreshSaveUi() {
     const validation = Schema.validateConfig(draftConfig);
+    const fitIssues = getLayoutFitIssues();
     const dirty = isDirty();
     const readOnly = syncTarget.mode === 'sheet-csv';
 
@@ -2486,6 +2645,11 @@
       dom.errorBanner.classList.remove('is-hidden');
       dom.errorBannerTitle.textContent = 'Check your settings';
       dom.errorBannerBody.textContent = validation.errors[0];
+    } else if (fitIssues.length > 0) {
+      dom.errorBanner.classList.remove('is-hidden');
+      dom.errorBannerTitle.textContent = 'Resolve icon & clock fit before saving';
+      const names = fitIssues.map((i) => i.label).join(', ');
+      dom.errorBannerBody.textContent = `${names}: Icon and clock are too large to fit together cleanly on a phone screen. Open ${fitIssues.length === 1 ? 'that card' : 'those cards'} to scale them together, turn one off, or adjust their sizes.`;
     } else if (lastSaveError) {
       dom.errorBanner.classList.remove('is-hidden');
       dom.errorBannerTitle.textContent = 'Could not save changes';
@@ -2498,6 +2662,9 @@
     if (isSaving) {
       dom.headerStatePill.className = 'pill pill-muted';
       dom.headerStatePill.textContent = 'Saving…';
+    } else if (fitIssues.length > 0) {
+      dom.headerStatePill.className = 'pill pill-err';
+      dom.headerStatePill.textContent = 'Fix fit';
     } else if (dirty) {
       dom.headerStatePill.className = 'pill pill-warn';
       dom.headerStatePill.textContent = 'Unsaved changes';
@@ -2516,6 +2683,9 @@
     } else if (!validation.valid) {
       dom.saveStatus.classList.add('is-error');
       dom.saveStatusText.textContent = 'Fix invalid settings';
+    } else if (fitIssues.length > 0) {
+      dom.saveStatus.classList.add('is-error');
+      dom.saveStatusText.textContent = 'Fix icon & clock fit';
     } else if (dirty) {
       dom.saveStatus.classList.add('is-dirty');
       dom.saveStatusText.textContent = 'Unsaved changes';
@@ -2529,7 +2699,7 @@
     dom.btnDiscard.style.display = dirty && !isSaving ? 'inline-flex' : 'none';
     dom.applySpinner.classList.toggle('is-hidden', !isSaving);
     dom.applyLabel.textContent = isSaving ? 'Saving…' : 'Apply Changes';
-    dom.btnApply.disabled = isSaving || !dirty || !validation.valid || readOnly;
+    dom.btnApply.disabled = isSaving || !dirty || !validation.valid || fitIssues.length > 0 || readOnly;
     if (readOnly) {
       dom.btnApply.title = 'Read-only spreadsheet connection — configure Apps Script URL to save remotely.';
     } else {
@@ -2631,6 +2801,11 @@
     const validation = Schema.validateConfig(draftConfig);
     if (!validation.valid) {
       lastSaveError = validation.errors[0];
+      refreshSaveUi();
+      return;
+    }
+    const fitIssues = getLayoutFitIssues();
+    if (fitIssues.length > 0) {
       refreshSaveUi();
       return;
     }

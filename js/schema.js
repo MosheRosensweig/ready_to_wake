@@ -1180,6 +1180,92 @@
     return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase();
   }
 
+  // Checks whether an enabled signal icon + enabled digital clock fit together without
+  // overlapping or clipping off typical portrait (390x844) and landscape (844x390) phones.
+  function measureIconClockOnViewport(iconScale, clockScale, clockCfg, width, height) {
+    const isLandscape = width > height;
+    const iconBase = Math.max(68, Math.min(240, Math.min(width * 0.28, height * 0.24)));
+    const iconH = Math.min(iconBase * iconScale, height * 0.58, width * 0.80);
+    const iconW = iconH * (100 / 118);
+
+    const hasSeconds = Boolean(clockCfg && clockCfg.showSeconds);
+    const isPill = Boolean(clockCfg && clockCfg.style === 'pill');
+    const clockBase = hasSeconds
+      ? Math.max(36.8, Math.min(isLandscape ? 416 : 352, Math.min(width * (isLandscape ? 0.16 : 0.15), height * (isLandscape ? 0.37 : 0.27))))
+      : Math.max(44.8, Math.min(isLandscape ? 544 : 448, Math.min(width * (isLandscape ? 0.21 : 0.19), height * (isLandscape ? 0.42 : 0.31))));
+    const clockWidthEm = (hasSeconds ? 4.55 : 3.25) + (isPill ? 0.56 : 0);
+    const rawClockW = clockBase * clockScale * clockWidthEm;
+    const widthFitRatio = Math.min(1, (width * 0.94) / Math.max(1, rawClockW));
+    const clockH = clockBase * clockScale * widthFitRatio;
+
+    const gap = Math.max(12, Math.min(32, Math.min(width, height) * 0.03));
+    const totalH = iconH + gap + clockH;
+    const maxH = height * 0.88;
+    const maxW = width * 0.92;
+    return {
+      fits: iconW <= maxW && totalH <= maxH,
+      iconH,
+      clockH,
+      totalH,
+      maxH
+    };
+  }
+
+  function checkIconClockFit(iconCfg, clockCfg) {
+    const iconType = iconCfg && ICON_TYPE_IDS.includes(iconCfg.type) ? iconCfg.type : 'none';
+    const clockEnabled = Boolean(clockCfg && clockCfg.enabled);
+    if (iconType === 'none' || !clockEnabled) {
+      return {
+        fits: true,
+        reason: null,
+        recommendedIconScale: Number(iconCfg && iconCfg.scale) || 1,
+        recommendedClockScale: Number(clockCfg && clockCfg.scale) || 1
+      };
+    }
+
+    const iconScaleRaw = Number(iconCfg && iconCfg.scale);
+    const clockScaleRaw = Number(clockCfg && clockCfg.scale);
+    const iconScale = Number.isFinite(iconScaleRaw) ? Math.max(MIN_ICON_SCALE, Math.min(MAX_ICON_SCALE, iconScaleRaw)) : 1;
+    const clockScale = Number.isFinite(clockScaleRaw) ? Math.max(MIN_CLOCK_SCALE, Math.min(MAX_CLOCK_SCALE, clockScaleRaw)) : 1;
+
+    const portrait = measureIconClockOnViewport(iconScale, clockScale, clockCfg, 390, 844);
+    const landscape = measureIconClockOnViewport(iconScale, clockScale, clockCfg, 844, 390);
+    if (portrait.fits && landscape.fits) {
+      return {
+        fits: true,
+        reason: null,
+        recommendedIconScale: iconScale,
+        recommendedClockScale: clockScale
+      };
+    }
+
+    let recIcon = MIN_ICON_SCALE;
+    let recClock = MIN_CLOCK_SCALE;
+    for (let pct = 99; pct >= 10; pct -= 1) {
+      const k = pct / 100;
+      const candI = Math.max(MIN_ICON_SCALE, Math.min(MAX_ICON_SCALE, Math.floor(iconScale * k * 100) / 100));
+      const candC = Math.max(MIN_CLOCK_SCALE, Math.min(MAX_CLOCK_SCALE, Math.floor(clockScale * k * 100) / 100));
+      const pOk = measureIconClockOnViewport(candI, candC, clockCfg, 390, 844).fits;
+      const lOk = measureIconClockOnViewport(candI, candC, clockCfg, 844, 390).fits;
+      if (pOk && lOk) {
+        recIcon = candI;
+        recClock = candC;
+        break;
+      }
+    }
+
+    const reason = !portrait.fits && !landscape.fits
+      ? 'both'
+      : (!portrait.fits ? 'portrait' : 'landscape');
+
+    return {
+      fits: false,
+      reason,
+      recommendedIconScale: recIcon,
+      recommendedClockScale: recClock
+    };
+  }
+
   return {
     SCHEMA_VERSION,
     MAX_CYCLE_MINUTES,
@@ -1235,6 +1321,7 @@
     applyBrightness,
     transitionEase,
     mixHex,
+    checkIconClockFit,
     blendOverHex,
     contrastRatio
   };

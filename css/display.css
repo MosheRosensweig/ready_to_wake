@@ -37,7 +37,7 @@ body {
 
 .display-stage .rtw-signal-icon {
   --icon-base-size: clamp(68px, min(28vw, 24vh), 240px);
-  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 60vh, 80vw);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 58vh, 80vw);
   height: 1em;
 }
 

@@ -1613,6 +1613,51 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
   display: none;
 }
 
+.fit-warning-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--status-err-border);
+  background: var(--status-err-bg);
+  color: var(--status-err-text);
+}
+
+.fit-warning-box.is-hidden {
+  display: none;
+}
+
+.fit-warning-title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--status-err);
+}
+
+.fit-warning-body {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.fit-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fit-warning-actions .btn {
+  flex: 1 1 auto;
+  min-width: 112px;
+}
+
+.pill-fit-warn {
+  background: var(--status-err-bg) !important;
+  color: var(--status-err) !important;
+  border: 1px solid var(--status-err-border);
+}
+
 /* Collapsible Connection Settings card */
 .settings-details {
   padding: 0;
