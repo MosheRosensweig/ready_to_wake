@@ -36,12 +36,14 @@ body {
 }
 
 .display-stage .rtw-signal-icon {
-  font-size: clamp(68px, min(28vw, 24vh), 240px);
+  --icon-base-size: clamp(68px, min(28vw, 24vh), 240px);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 60vh, 80vw);
   height: 1em;
 }
 
 .display-stage .rtw-signal-icon.is-solo {
-  font-size: clamp(120px, min(52vw, 52vh), 420px);
+  --icon-base-size: clamp(120px, min(52vw, 52vh), 420px);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 86vh, 90vw);
 }
 
 .display-stage .rtw-clock {

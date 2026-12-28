@@ -158,6 +158,9 @@ The `Config` sheet uses an extensible `key | value | type | description | update
 | `phase.red.icon.type` | `none` | string | Signal icon above clock (`none`, `hand`, or `walk`) |
 | `phase.red.icon.color` | `#FFFFFF` | string | Icon HEX color (defaults: White on Red/Green/Black, `#D93636` Red on Yellow) |
 | `phase.red.icon.glow` | `none` | string | Icon glow (`none`, `soft`, `medium`, `strong`) |
+| `phase.red.icon.scale` | `1` | number | Icon size multiplier (`0.5`–`3.0`) |
+| `phase.red.icon.opacity` | `1` | number | Icon opacity (`0.1`–`1.0`) |
+| `phase.red.icon.style` | `solid` | string | Icon style (`solid` or `outline`) |
 | `phase.red.clock.enabled` | `false` | boolean | Show clock during Red |
 | `phase.red.clock.color` | `#FFFFFF` | string | Clock text HEX color |
 | `phase.red.clock.opacity` | `0.8` | number | Clock opacity (`0.1`–`1.0`) |

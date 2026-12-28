@@ -378,8 +378,15 @@
       ownerObj.icon = {
         type: 'none',
         color: defaultColor || '#FFFFFF',
-        glow: 'none'
+        glow: 'none',
+        scale: Schema.DEFAULT_ICON.scale,
+        opacity: Schema.DEFAULT_ICON.opacity,
+        style: Schema.DEFAULT_ICON.style
       };
+    } else {
+      if (!Number.isFinite(Number(ownerObj.icon.scale))) ownerObj.icon.scale = Schema.DEFAULT_ICON.scale;
+      if (!Number.isFinite(Number(ownerObj.icon.opacity))) ownerObj.icon.opacity = Schema.DEFAULT_ICON.opacity;
+      if (!Schema.ICON_STYLE_IDS.includes(ownerObj.icon.style)) ownerObj.icon.style = Schema.DEFAULT_ICON.style;
     }
     return ownerObj.icon;
   }
@@ -506,6 +513,106 @@
     colorField.appendChild(colorLabel);
     colorField.appendChild(colorControl);
 
+    const styleField = document.createElement('div');
+    styleField.className = 'field';
+    const styleLabel = document.createElement('span');
+    styleLabel.className = 'field-label';
+    styleLabel.textContent = 'Icon style';
+    const styleGroup = document.createElement('div');
+    styleGroup.className = 'segmented segmented-2';
+    styleGroup.setAttribute('role', 'group');
+    styleGroup.setAttribute('aria-label', `${labelName} icon style`);
+    const styleBtns = Schema.ICON_STYLES.map((st) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'segmented-btn';
+      btn.textContent = st.label;
+      btn.addEventListener('click', () => {
+        getIconFn().style = st.id;
+        onDraftChanged();
+      });
+      styleGroup.appendChild(btn);
+      return { id: st.id, el: btn };
+    });
+    styleField.appendChild(styleLabel);
+    styleField.appendChild(styleGroup);
+
+    const sizeMinPct = Math.round(Schema.MIN_ICON_SCALE * 100);
+    const sizeMaxPct = Math.round(Schema.MAX_ICON_SCALE * 100);
+    const sizeField = document.createElement('div');
+    sizeField.className = 'field';
+    const sizeLabel = document.createElement('label');
+    sizeLabel.className = 'field-label';
+    sizeLabel.htmlFor = `icon-size-${id}`;
+    sizeLabel.textContent = 'Icon size';
+    const sizeSliderRow = document.createElement('div');
+    sizeSliderRow.className = 'slider-row';
+    const sizeSlider = document.createElement('input');
+    sizeSlider.type = 'range';
+    sizeSlider.className = 'slider';
+    sizeSlider.id = `icon-size-${id}`;
+    sizeSlider.min = String(sizeMinPct);
+    sizeSlider.max = String(sizeMaxPct);
+    sizeSlider.step = '1';
+    const applySizePct = (pct) => {
+      getIconFn().scale = Math.round(pct) / 100;
+      onDraftChanged();
+    };
+    const { wrap: sizeValWrap, input: sizeVal } = createSliderValControl(
+      sizeSlider,
+      sizeMinPct,
+      sizeMaxPct,
+      `${labelName} icon size`,
+      applySizePct
+    );
+    sizeSlider.addEventListener('input', () => {
+      const pct = Number(sizeSlider.value);
+      sizeVal.value = String(Math.round(pct));
+      applySizePct(pct);
+    });
+    sizeSliderRow.appendChild(sizeSlider);
+    sizeSliderRow.appendChild(sizeValWrap);
+    sizeField.appendChild(sizeLabel);
+    sizeField.appendChild(sizeSliderRow);
+
+    const opacityMinPct = Math.round(Schema.MIN_ICON_OPACITY * 100);
+    const opacityMaxPct = Math.round(Schema.MAX_ICON_OPACITY * 100);
+    const opacityField = document.createElement('div');
+    opacityField.className = 'field';
+    const opacityLabel = document.createElement('label');
+    opacityLabel.className = 'field-label';
+    opacityLabel.htmlFor = `icon-opacity-${id}`;
+    opacityLabel.textContent = 'Icon opacity';
+    const opacitySliderRow = document.createElement('div');
+    opacitySliderRow.className = 'slider-row';
+    const opacitySlider = document.createElement('input');
+    opacitySlider.type = 'range';
+    opacitySlider.className = 'slider';
+    opacitySlider.id = `icon-opacity-${id}`;
+    opacitySlider.min = String(opacityMinPct);
+    opacitySlider.max = String(opacityMaxPct);
+    opacitySlider.step = '1';
+    const applyOpacityPct = (pct) => {
+      getIconFn().opacity = Math.round(pct) / 100;
+      onDraftChanged();
+    };
+    const { wrap: opacityValWrap, input: opacityVal } = createSliderValControl(
+      opacitySlider,
+      opacityMinPct,
+      opacityMaxPct,
+      `${labelName} icon opacity`,
+      applyOpacityPct
+    );
+    opacitySlider.addEventListener('input', () => {
+      const pct = Number(opacitySlider.value);
+      opacityVal.value = String(Math.round(pct));
+      applyOpacityPct(pct);
+    });
+    opacitySliderRow.appendChild(opacitySlider);
+    opacitySliderRow.appendChild(opacityValWrap);
+    opacityField.appendChild(opacityLabel);
+    opacityField.appendChild(opacitySliderRow);
+
     const glowField = document.createElement('div');
     glowField.className = 'field';
     const glowLabel = document.createElement('span');
@@ -530,7 +637,10 @@
     glowField.appendChild(glowLabel);
     glowField.appendChild(glowGroup);
 
+    detailFields.appendChild(styleField);
     detailFields.appendChild(colorField);
+    detailFields.appendChild(sizeField);
+    detailFields.appendChild(opacityField);
     detailFields.appendChild(glowField);
     section.appendChild(typeField);
     section.appendChild(detailFields);
@@ -538,11 +648,16 @@
     return {
       section,
       typeBtns,
+      styleBtns,
       detailFields,
       pickerWrap,
       picker,
       hexInput,
       presetBtns,
+      sizeSlider,
+      sizeVal,
+      opacitySlider,
+      opacityVal,
       glowBtns
     };
   }
@@ -553,6 +668,12 @@
     ref.picker.value = color;
     ref.hexInput.value = color;
     ref.hexInput.classList.remove('is-invalid');
+    const sizePct = Math.round((Number.isFinite(Number(iconCfg && iconCfg.scale)) ? Number(iconCfg.scale) : 1) * 100);
+    ref.sizeSlider.value = String(sizePct);
+    syncSliderVal(ref.sizeVal, sizePct);
+    const opPct = Math.round((Number.isFinite(Number(iconCfg && iconCfg.opacity)) ? Number(iconCfg.opacity) : 1) * 100);
+    ref.opacitySlider.value = String(opPct);
+    syncSliderVal(ref.opacityVal, opPct);
   }
 
   function refreshIconControlsVisual(ref, iconCfg, defaultColor) {
@@ -560,15 +681,23 @@
     const type = iconCfg && Schema.ICON_TYPE_IDS.includes(iconCfg.type) ? iconCfg.type : 'none';
     const color = Schema.normalizeHex(iconCfg && iconCfg.color) || defaultColor || '#FFFFFF';
     const glow = iconCfg && Schema.CLOCK_GLOW_IDS.includes(iconCfg.glow) ? iconCfg.glow : 'none';
+    const style = iconCfg && Schema.ICON_STYLE_IDS.includes(iconCfg.style) ? iconCfg.style : 'solid';
+    const sizePct = Math.round((Number.isFinite(Number(iconCfg && iconCfg.scale)) ? Number(iconCfg.scale) : 1) * 100);
+    const opPct = Math.round((Number.isFinite(Number(iconCfg && iconCfg.opacity)) ? Number(iconCfg.opacity) : 1) * 100);
 
     ref.typeBtns.forEach(({ id: tId, el }) => {
       el.classList.toggle('is-active', tId === type);
+    });
+    ref.styleBtns.forEach(({ id: sId, el }) => {
+      el.classList.toggle('is-active', sId === style);
     });
     ref.detailFields.classList.toggle('is-hidden', type === 'none');
     ref.pickerWrap.style.backgroundColor = color;
     ref.presetBtns.forEach(({ hex, el }) => {
       el.classList.toggle('is-active', hex.toUpperCase() === color.toUpperCase());
     });
+    syncSliderVal(ref.sizeVal, sizePct);
+    syncSliderVal(ref.opacityVal, opPct);
     ref.glowBtns.forEach(({ id: gId, el }) => {
       el.classList.toggle('is-active', gId === glow);
     });
@@ -939,6 +1068,7 @@
     }
     if (iconCfg && iconCfg.type && iconCfg.type !== 'none') {
       bits.push(iconCfg.type === 'hand' ? 'Hand' : 'Walk');
+      if (iconCfg.style === 'outline') bits.push('outline');
       if (iconCfg.glow && iconCfg.glow !== 'none') bits.push('icon glow');
     }
     return bits.join(' · ');

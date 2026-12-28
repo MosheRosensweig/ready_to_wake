@@ -25,6 +25,10 @@
   const MIN_BG_BRIGHTNESS = 0;
   const MAX_BG_BRIGHTNESS = 1;
   const DEFAULT_BG_BRIGHTNESS = 0.68;
+  const MIN_ICON_SCALE = 0.5;
+  const MAX_ICON_SCALE = 3;
+  const MIN_ICON_OPACITY = 0.1;
+  const MAX_ICON_OPACITY = 1;
 
   const CLOCK_FONTS = [
     { id: 'rounded', label: 'Rounded' },
@@ -65,11 +69,19 @@
     { id: 'walk', label: 'Walk' }
   ];
   const ICON_TYPE_IDS = ICON_TYPES.map((i) => i.id);
+  const ICON_STYLES = [
+    { id: 'solid', label: 'Solid' },
+    { id: 'outline', label: 'Outline' }
+  ];
+  const ICON_STYLE_IDS = ICON_STYLES.map((s) => s.id);
   const DEFAULT_ICON_PRESETS = ['#FFFFFF', '#D93636', '#F4D34F', '#38A852', '#FF6B00', '#0F172A'];
   const DEFAULT_ICON = {
     type: 'none',
     color: '#FFFFFF',
-    glow: 'none'
+    glow: 'none',
+    scale: 1,
+    opacity: 1,
+    style: 'solid'
   };
 
   const TRANSITION_MODES = ['continuous', 'minutes'];
@@ -90,7 +102,10 @@
     icon: {
       type: 'none',
       color: '#FFFFFF',
-      glow: 'none'
+      glow: 'none',
+      scale: 1,
+      opacity: 1,
+      style: 'solid'
     },
     clock: {
       enabled: true,
@@ -237,7 +252,10 @@
         icon: {
           type: 'none',
           color: meta.defaultIconColor || '#FFFFFF',
-          glow: 'none'
+          glow: 'none',
+          scale: 1,
+          opacity: 1,
+          style: 'solid'
         },
         clock: {
           enabled: meta.defaultClock.enabled,
@@ -369,7 +387,10 @@
     const fallback = {
       type: 'none',
       color: defaultColor || DEFAULT_ICON.color,
-      glow: 'none'
+      glow: 'none',
+      scale: DEFAULT_ICON.scale,
+      opacity: DEFAULT_ICON.opacity,
+      style: DEFAULT_ICON.style
     };
     if (!iconRaw || typeof iconRaw !== 'object') {
       return fallback;
@@ -397,10 +418,34 @@
       errors.push(`${label} icon glow must be one of: ${CLOCK_GLOW_IDS.join(', ')}.`);
     }
 
+    const scaleRaw = iconRaw.scale !== undefined && iconRaw.scale !== null && String(iconRaw.scale).trim() !== ''
+      ? parseStrictNumber(iconRaw.scale)
+      : DEFAULT_ICON.scale;
+    if (scaleRaw === null || scaleRaw < MIN_ICON_SCALE || scaleRaw > MAX_ICON_SCALE) {
+      errors.push(`${label} icon size must be between ${Math.round(MIN_ICON_SCALE * 100)}% and ${Math.round(MAX_ICON_SCALE * 100)}%.`);
+    }
+
+    const opacityRaw = iconRaw.opacity !== undefined && iconRaw.opacity !== null && String(iconRaw.opacity).trim() !== ''
+      ? parseStrictNumber(iconRaw.opacity)
+      : DEFAULT_ICON.opacity;
+    if (opacityRaw === null || opacityRaw < MIN_ICON_OPACITY || opacityRaw > MAX_ICON_OPACITY) {
+      errors.push(`${label} icon opacity must be between ${Math.round(MIN_ICON_OPACITY * 100)}% and 100%.`);
+    }
+
+    const styleRaw = iconRaw.style !== undefined && iconRaw.style !== null && String(iconRaw.style).trim() !== ''
+      ? String(iconRaw.style).trim().toLowerCase()
+      : DEFAULT_ICON.style;
+    if (!ICON_STYLE_IDS.includes(styleRaw)) {
+      errors.push(`${label} icon style must be one of: ${ICON_STYLE_IDS.join(', ')}.`);
+    }
+
     return {
       type: ICON_TYPE_IDS.includes(typeRaw) ? typeRaw : 'none',
       color: iconColor || fallback.color,
-      glow: CLOCK_GLOW_IDS.includes(glowRaw) ? glowRaw : 'none'
+      glow: CLOCK_GLOW_IDS.includes(glowRaw) ? glowRaw : 'none',
+      scale: scaleRaw !== null ? Math.round(scaleRaw * 100) / 100 : DEFAULT_ICON.scale,
+      opacity: opacityRaw !== null ? Math.round(opacityRaw * 100) / 100 : DEFAULT_ICON.opacity,
+      style: ICON_STYLE_IDS.includes(styleRaw) ? styleRaw : DEFAULT_ICON.style
     };
   }
 
@@ -725,7 +770,10 @@
         icon: {
           type: ICON_TYPE_IDS.includes(pIcon.type) ? pIcon.type : 'none',
           color: normalizeHex(pIcon.color) || (pMeta && pMeta.defaultIconColor) || '#FFFFFF',
-          glow: CLOCK_GLOW_IDS.includes(pIcon.glow) ? pIcon.glow : 'none'
+          glow: CLOCK_GLOW_IDS.includes(pIcon.glow) ? pIcon.glow : 'none',
+          scale: Math.round((Number.isFinite(Number(pIcon.scale)) ? Number(pIcon.scale) : DEFAULT_ICON.scale) * 100) / 100,
+          opacity: Math.round((Number.isFinite(Number(pIcon.opacity)) ? Number(pIcon.opacity) : DEFAULT_ICON.opacity) * 100) / 100,
+          style: ICON_STYLE_IDS.includes(pIcon.style) ? pIcon.style : DEFAULT_ICON.style
         },
         clock: {
           enabled: Boolean(p.clock.enabled),
@@ -764,7 +812,10 @@
         icon: {
           type: ICON_TYPE_IDS.includes(sbIcon.type) ? sbIcon.type : 'none',
           color: normalizeHex(sbIcon.color) || DEFAULT_STANDBY.defaultIconColor,
-          glow: CLOCK_GLOW_IDS.includes(sbIcon.glow) ? sbIcon.glow : 'none'
+          glow: CLOCK_GLOW_IDS.includes(sbIcon.glow) ? sbIcon.glow : 'none',
+          scale: Math.round((Number.isFinite(Number(sbIcon.scale)) ? Number(sbIcon.scale) : DEFAULT_ICON.scale) * 100) / 100,
+          opacity: Math.round((Number.isFinite(Number(sbIcon.opacity)) ? Number(sbIcon.opacity) : DEFAULT_ICON.opacity) * 100) / 100,
+          style: ICON_STYLE_IDS.includes(sbIcon.style) ? sbIcon.style : DEFAULT_ICON.style
         },
         clock: {
           enabled: Boolean(sbClock.enabled),
@@ -823,6 +874,9 @@
       ['schedule.standby.icon.type', ICON_TYPE_IDS.includes(sbIcon.type) ? sbIcon.type : 'none', 'string', 'Outside-cycle signal icon (none, hand, or walk)', ts],
       ['schedule.standby.icon.color', normalizeHex(sbIcon.color) || DEFAULT_STANDBY.defaultIconColor, 'string', 'Outside-cycle signal icon HEX color', ts],
       ['schedule.standby.icon.glow', CLOCK_GLOW_IDS.includes(sbIcon.glow) ? sbIcon.glow : 'none', 'string', 'Outside-cycle signal icon glow', ts],
+      ['schedule.standby.icon.scale', String(Math.round((Number.isFinite(Number(sbIcon.scale)) ? Number(sbIcon.scale) : DEFAULT_ICON.scale) * 100) / 100), 'number', 'Outside-cycle signal icon size multiplier (0.5 to 3.0)', ts],
+      ['schedule.standby.icon.opacity', String(Math.round((Number.isFinite(Number(sbIcon.opacity)) ? Number(sbIcon.opacity) : DEFAULT_ICON.opacity) * 100) / 100), 'number', 'Outside-cycle signal icon opacity (0.1 to 1.0)', ts],
+      ['schedule.standby.icon.style', ICON_STYLE_IDS.includes(sbIcon.style) ? sbIcon.style : DEFAULT_ICON.style, 'string', 'Outside-cycle signal icon style (solid or outline)', ts],
       ['schedule.standby.clock.enabled', String(Boolean(sbClock.enabled)), 'boolean', 'Show clock outside wake cycle', ts],
       ['schedule.standby.clock.color', sbClock.color || DEFAULT_STANDBY.clock.color, 'string', 'Outside-cycle clock HEX color', ts],
       ['schedule.standby.clock.opacity', String(Math.round((Number(sbClock.opacity) || DEFAULT_STANDBY.clock.opacity) * 100) / 100), 'number', 'Outside-cycle clock opacity (0.1 to 1.0)', ts],
@@ -847,6 +901,9 @@
         [`${prefix}.icon.type`, ICON_TYPE_IDS.includes(pIcon.type) ? pIcon.type : 'none', 'string', `Signal icon (none, hand, or walk) for ${label} phase`, ts],
         [`${prefix}.icon.color`, normalizeHex(pIcon.color) || (meta && meta.defaultIconColor) || '#FFFFFF', 'string', `Signal icon HEX color for ${label} phase`, ts],
         [`${prefix}.icon.glow`, CLOCK_GLOW_IDS.includes(pIcon.glow) ? pIcon.glow : 'none', 'string', `Signal icon glow for ${label} phase`, ts],
+        [`${prefix}.icon.scale`, String(Math.round((Number.isFinite(Number(pIcon.scale)) ? Number(pIcon.scale) : DEFAULT_ICON.scale) * 100) / 100), 'number', `Signal icon size multiplier (0.5 to 3.0) for ${label} phase`, ts],
+        [`${prefix}.icon.opacity`, String(Math.round((Number.isFinite(Number(pIcon.opacity)) ? Number(pIcon.opacity) : DEFAULT_ICON.opacity) * 100) / 100), 'number', `Signal icon opacity (0.1 to 1.0) for ${label} phase`, ts],
+        [`${prefix}.icon.style`, ICON_STYLE_IDS.includes(pIcon.style) ? pIcon.style : DEFAULT_ICON.style, 'string', `Signal icon style (solid or outline) for ${label} phase`, ts],
         [`${prefix}.clock.enabled`, String(Boolean(phase.clock.enabled)), 'boolean', `Show clock during ${label} phase`, ts],
         [`${prefix}.clock.color`, phase.clock.color, 'string', `Clock text HEX color during ${label} phase`, ts],
         [`${prefix}.clock.opacity`, String(Math.round(phase.clock.opacity * 100) / 100), 'number', `Clock opacity (0.1 to 1.0) during ${label} phase`, ts],
@@ -902,11 +959,14 @@
           durationMinutes: map[`${p}.durationMinutes`],
           backgroundColor: map[`${p}.backgroundColor`],
           backgroundBrightness: map[`${p}.backgroundBrightness`],
-          icon: ['type', 'color', 'glow'].some((k) => map[`${p}.icon.${k}`] !== undefined)
+          icon: ['type', 'color', 'glow', 'scale', 'opacity', 'style'].some((k) => map[`${p}.icon.${k}`] !== undefined)
             ? {
                 type: map[`${p}.icon.type`],
                 color: map[`${p}.icon.color`],
-                glow: map[`${p}.icon.glow`]
+                glow: map[`${p}.icon.glow`],
+                scale: map[`${p}.icon.scale`],
+                opacity: map[`${p}.icon.opacity`],
+                style: map[`${p}.icon.style`]
               }
             : undefined,
           clock: {
@@ -946,11 +1006,14 @@
           mode: map['schedule.standby.mode'],
           backgroundColor: map['schedule.standby.backgroundColor'],
           backgroundBrightness: map['schedule.standby.backgroundBrightness'],
-          icon: ['type', 'color', 'glow'].some((k) => map[`schedule.standby.icon.${k}`] !== undefined)
+          icon: ['type', 'color', 'glow', 'scale', 'opacity', 'style'].some((k) => map[`schedule.standby.icon.${k}`] !== undefined)
             ? {
                 type: map['schedule.standby.icon.type'],
                 color: map['schedule.standby.icon.color'],
-                glow: map['schedule.standby.icon.glow']
+                glow: map['schedule.standby.icon.glow'],
+                scale: map['schedule.standby.icon.scale'],
+                opacity: map['schedule.standby.icon.opacity'],
+                style: map['schedule.standby.icon.style']
               }
             : undefined,
           clock: [
@@ -1129,6 +1192,10 @@
     MIN_BG_BRIGHTNESS,
     MAX_BG_BRIGHTNESS,
     DEFAULT_BG_BRIGHTNESS,
+    MIN_ICON_SCALE,
+    MAX_ICON_SCALE,
+    MIN_ICON_OPACITY,
+    MAX_ICON_OPACITY,
     CLOCK_FONTS,
     CLOCK_FONT_IDS,
     CLOCK_STYLES,
@@ -1138,6 +1205,8 @@
     DEFAULT_CLOCK_APPEARANCE,
     ICON_TYPES,
     ICON_TYPE_IDS,
+    ICON_STYLES,
+    ICON_STYLE_IDS,
     DEFAULT_ICON_PRESETS,
     DEFAULT_ICON,
     TRANSITION_MODES,

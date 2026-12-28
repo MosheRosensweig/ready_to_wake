@@ -14,6 +14,9 @@ schedule.standby.backgroundBrightness,0.68,number,Outside-cycle background brigh
 schedule.standby.icon.type,none,string,"Outside-cycle signal icon (none, hand, or walk)",2026-12-27T21:00:00.000Z
 schedule.standby.icon.color,#FFFFFF,string,Outside-cycle signal icon HEX color,2026-12-27T21:00:00.000Z
 schedule.standby.icon.glow,none,string,Outside-cycle signal icon glow,2026-12-27T21:00:00.000Z
+schedule.standby.icon.scale,1,number,Outside-cycle signal icon size multiplier (0.5 to 3.0),2026-12-27T21:00:00.000Z
+schedule.standby.icon.opacity,1,number,Outside-cycle signal icon opacity (0.1 to 1.0),2026-12-27T21:00:00.000Z
+schedule.standby.icon.style,solid,string,Outside-cycle signal icon style (solid or outline),2026-12-27T21:00:00.000Z
 schedule.standby.clock.enabled,true,boolean,Show clock outside wake cycle,2026-12-27T21:00:00.000Z
 schedule.standby.clock.color,#FFFFFF,string,Outside-cycle clock HEX color,2026-12-27T21:00:00.000Z
 schedule.standby.clock.opacity,0.75,number,Outside-cycle clock opacity (0.1 to 1.0),2026-12-27T21:00:00.000Z
@@ -30,6 +33,9 @@ phase.red.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) for 
 phase.red.icon.type,none,string,"Signal icon (none, hand, or walk) for Red phase",2026-12-27T21:00:00.000Z
 phase.red.icon.color,#FFFFFF,string,Signal icon HEX color for Red phase,2026-12-27T21:00:00.000Z
 phase.red.icon.glow,none,string,Signal icon glow for Red phase,2026-12-27T21:00:00.000Z
+phase.red.icon.scale,1,number,Signal icon size multiplier (0.5 to 3.0) for Red phase,2026-12-27T21:00:00.000Z
+phase.red.icon.opacity,1,number,Signal icon opacity (0.1 to 1.0) for Red phase,2026-12-27T21:00:00.000Z
+phase.red.icon.style,solid,string,Signal icon style (solid or outline) for Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.enabled,false,boolean,Show clock during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.color,#FFFFFF,string,Clock text HEX color during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Red phase,2026-12-27T21:00:00.000Z
@@ -46,6 +52,9 @@ phase.yellow.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) f
 phase.yellow.icon.type,none,string,"Signal icon (none, hand, or walk) for Yellow phase",2026-12-27T21:00:00.000Z
 phase.yellow.icon.color,#D93636,string,Signal icon HEX color for Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.icon.glow,none,string,Signal icon glow for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.icon.scale,1,number,Signal icon size multiplier (0.5 to 3.0) for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.icon.opacity,1,number,Signal icon opacity (0.1 to 1.0) for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.icon.style,solid,string,Signal icon style (solid or outline) for Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.enabled,true,boolean,Show clock during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.color,#FFFFFF,string,Clock text HEX color during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Yellow phase,2026-12-27T21:00:00.000Z
@@ -62,6 +71,9 @@ phase.green.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) fo
 phase.green.icon.type,none,string,"Signal icon (none, hand, or walk) for Green phase",2026-12-27T21:00:00.000Z
 phase.green.icon.color,#FFFFFF,string,Signal icon HEX color for Green phase,2026-12-27T21:00:00.000Z
 phase.green.icon.glow,none,string,Signal icon glow for Green phase,2026-12-27T21:00:00.000Z
+phase.green.icon.scale,1,number,Signal icon size multiplier (0.5 to 3.0) for Green phase,2026-12-27T21:00:00.000Z
+phase.green.icon.opacity,1,number,Signal icon opacity (0.1 to 1.0) for Green phase,2026-12-27T21:00:00.000Z
+phase.green.icon.style,solid,string,Signal icon style (solid or outline) for Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.enabled,true,boolean,Show clock during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.color,#FFFFFF,string,Clock text HEX color during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.opacity,1,number,Clock opacity (0.1 to 1.0) during Green phase,2026-12-27T21:00:00.000Z

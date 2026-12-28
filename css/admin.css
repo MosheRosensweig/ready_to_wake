@@ -367,12 +367,14 @@ body[data-mode="advanced"] .simple-only {
 }
 
 .phase-inline-preview .rtw-signal-icon {
-  font-size: 32px;
+  --icon-base-size: 32px;
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 68px);
   height: 1em;
 }
 
 .phase-inline-preview .rtw-signal-icon.is-solo {
-  font-size: 56px;
+  --icon-base-size: 56px;
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 108px);
 }
 
 .phase-inline-preview .rtw-clock {
@@ -743,12 +745,14 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 }
 
 .preview-screen .rtw-signal-icon {
-  font-size: clamp(24px, 6vw, 38px);
+  --icon-base-size: clamp(24px, 6vw, 38px);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 76px);
   height: 1em;
 }
 
 .preview-screen .rtw-signal-icon.is-solo {
-  font-size: clamp(44px, 11vw, 66px);
+  --icon-base-size: clamp(44px, 11vw, 66px);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 142px);
 }
 
 .preview-screen .rtw-clock {
@@ -770,12 +774,14 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 }
 
 .preview-screen .rtw-signal-icon {
-  font-size: clamp(24px, 6vw, 38px);
+  --icon-base-size: clamp(24px, 6vw, 38px);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 76px);
   height: 1em;
 }
 
 .preview-screen .rtw-signal-icon.is-solo {
-  font-size: clamp(44px, 11vw, 66px);
+  --icon-base-size: clamp(44px, 11vw, 66px);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 142px);
 }
 
 .preview-screen .rtw-clock {
@@ -1871,12 +1877,14 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 }
 
 .demo-overlay .rtw-signal-icon {
-  font-size: clamp(64px, min(26vw, 22vh), 220px);
+  --icon-base-size: clamp(64px, min(26vw, 22vh), 220px);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 50vh, 78vw);
   height: 1em;
 }
 
 .demo-overlay .rtw-signal-icon.is-solo {
-  font-size: clamp(110px, min(46vw, 44vh), 360px);
+  --icon-base-size: clamp(110px, min(46vw, 44vh), 360px);
+  font-size: min(calc(var(--icon-base-size) * var(--icon-scale, 1)), 70vh, 86vw);
 }
 
 .demo-overlay .rtw-clock {
