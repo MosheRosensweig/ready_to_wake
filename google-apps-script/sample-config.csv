@@ -11,6 +11,9 @@ schedule.transition.durationMinutes,10,number,Blend duration at end of Red and Y
 schedule.standby.mode,color,string,Outside-cycle mode (last-phase or color),2026-12-27T21:00:00.000Z
 schedule.standby.backgroundColor,#000000,string,Outside-cycle solid HEX color (when mode=color),2026-12-27T21:00:00.000Z
 schedule.standby.backgroundBrightness,0.68,number,Outside-cycle background brightness (0 to 1.0),2026-12-27T21:00:00.000Z
+schedule.standby.icon.type,none,string,"Outside-cycle signal icon (none, hand, or walk)",2026-12-27T21:00:00.000Z
+schedule.standby.icon.color,#FFFFFF,string,Outside-cycle signal icon HEX color,2026-12-27T21:00:00.000Z
+schedule.standby.icon.glow,none,string,Outside-cycle signal icon glow,2026-12-27T21:00:00.000Z
 schedule.standby.clock.enabled,true,boolean,Show clock outside wake cycle,2026-12-27T21:00:00.000Z
 schedule.standby.clock.color,#FFFFFF,string,Outside-cycle clock HEX color,2026-12-27T21:00:00.000Z
 schedule.standby.clock.opacity,0.75,number,Outside-cycle clock opacity (0.1 to 1.0),2026-12-27T21:00:00.000Z
@@ -24,6 +27,9 @@ phase.red.order,1,number,Sequence order for Red phase,2026-12-27T21:00:00.000Z
 phase.red.durationMinutes,30,number,Duration of Red phase in minutes,2026-12-27T21:00:00.000Z
 phase.red.backgroundColor,#D93636,string,Background HEX color for Red phase,2026-12-27T21:00:00.000Z
 phase.red.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) for Red phase,2026-12-27T21:00:00.000Z
+phase.red.icon.type,none,string,"Signal icon (none, hand, or walk) for Red phase",2026-12-27T21:00:00.000Z
+phase.red.icon.color,#FFFFFF,string,Signal icon HEX color for Red phase,2026-12-27T21:00:00.000Z
+phase.red.icon.glow,none,string,Signal icon glow for Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.enabled,false,boolean,Show clock during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.color,#FFFFFF,string,Clock text HEX color during Red phase,2026-12-27T21:00:00.000Z
 phase.red.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Red phase,2026-12-27T21:00:00.000Z
@@ -37,6 +43,9 @@ phase.yellow.order,2,number,Sequence order for Yellow phase,2026-12-27T21:00:00.
 phase.yellow.durationMinutes,30,number,Duration of Yellow phase in minutes,2026-12-27T21:00:00.000Z
 phase.yellow.backgroundColor,#F4D34F,string,Background HEX color for Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.icon.type,none,string,"Signal icon (none, hand, or walk) for Yellow phase",2026-12-27T21:00:00.000Z
+phase.yellow.icon.color,#D93636,string,Signal icon HEX color for Yellow phase,2026-12-27T21:00:00.000Z
+phase.yellow.icon.glow,none,string,Signal icon glow for Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.enabled,true,boolean,Show clock during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.color,#FFFFFF,string,Clock text HEX color during Yellow phase,2026-12-27T21:00:00.000Z
 phase.yellow.clock.opacity,0.8,number,Clock opacity (0.1 to 1.0) during Yellow phase,2026-12-27T21:00:00.000Z
@@ -50,6 +59,9 @@ phase.green.order,3,number,Sequence order for Green phase,2026-12-27T21:00:00.00
 phase.green.durationMinutes,120,number,Duration of Green phase in minutes,2026-12-27T21:00:00.000Z
 phase.green.backgroundColor,#38A852,string,Background HEX color for Green phase,2026-12-27T21:00:00.000Z
 phase.green.backgroundBrightness,0.68,number,Background brightness (0 to 1.0) for Green phase,2026-12-27T21:00:00.000Z
+phase.green.icon.type,none,string,"Signal icon (none, hand, or walk) for Green phase",2026-12-27T21:00:00.000Z
+phase.green.icon.color,#FFFFFF,string,Signal icon HEX color for Green phase,2026-12-27T21:00:00.000Z
+phase.green.icon.glow,none,string,Signal icon glow for Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.enabled,true,boolean,Show clock during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.color,#FFFFFF,string,Clock text HEX color during Green phase,2026-12-27T21:00:00.000Z
 phase.green.clock.opacity,1,number,Clock opacity (0.1 to 1.0) during Green phase,2026-12-27T21:00:00.000Z

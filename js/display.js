@@ -19,7 +19,7 @@
   const fullscreenIconExit = document.getElementById('fullscreen-icon-exit');
   const metaThemeColor = document.getElementById('meta-theme-color');
   const clockEls = ClockView.createClockElements();
-  stage.appendChild(clockEls.wrapper);
+  stage.appendChild(clockEls.stack);
   let syncGlowTimerId = null;
   let actionsHideTimerId = null;
   let installHintTimerId = null;
@@ -95,7 +95,10 @@
       lastPhaseId = phase.id;
     }
 
-    // 3. Update clock display only as needed.
+    // 3. Update signal icon and clock display only as needed.
+    const iconCfg = phase.icon || { type: 'none', color: '#FFFFFF', glow: 'none' };
+    ClockView.applyIconState(clockEls, iconCfg, Boolean(clockCfg.enabled));
+
     const clockKey = `${clockCfg.enabled}|${clockCfg.color}|${clockCfg.opacity}|${clockCfg.showSeconds}|${clockCfg.font}|${clockCfg.scale}|${clockCfg.style}|${clockCfg.glow}`;
     if (clockKey !== lastClockKey) {
       clockEls.wrapper.classList.toggle('has-seconds', Boolean(clockCfg.enabled && clockCfg.showSeconds));

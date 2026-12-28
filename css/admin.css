@@ -362,6 +362,19 @@ body[data-mode="advanced"] .simple-only {
   transition: background-color 0.3s ease;
 }
 
+.phase-inline-preview .rtw-stage-stack {
+  gap: 4px;
+}
+
+.phase-inline-preview .rtw-signal-icon {
+  font-size: 32px;
+  height: 1em;
+}
+
+.phase-inline-preview .rtw-signal-icon.is-solo {
+  font-size: 56px;
+}
+
 .phase-inline-preview .rtw-clock {
   --clock-base-size: clamp(1.4rem, 5.5vw, 2.5rem);
   font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
@@ -725,6 +738,19 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
   box-shadow: 0 0 0 3px var(--accent);
 }
 
+.preview-screen .rtw-stage-stack {
+  gap: 5px;
+}
+
+.preview-screen .rtw-signal-icon {
+  font-size: clamp(24px, 6vw, 38px);
+  height: 1em;
+}
+
+.preview-screen .rtw-signal-icon.is-solo {
+  font-size: clamp(44px, 11vw, 66px);
+}
+
 .preview-screen .rtw-clock {
   --clock-base-size: clamp(1.1rem, 4.4vw, 1.85rem);
   font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
@@ -739,7 +765,20 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 }
 
 @media (min-width: 720px) {
-  .preview-screen .rtw-clock {
+  .preview-screen .rtw-stage-stack {
+  gap: 5px;
+}
+
+.preview-screen .rtw-signal-icon {
+  font-size: clamp(24px, 6vw, 38px);
+  height: 1em;
+}
+
+.preview-screen .rtw-signal-icon.is-solo {
+  font-size: clamp(44px, 11vw, 66px);
+}
+
+.preview-screen .rtw-clock {
     --clock-base-size: clamp(1.05rem, 2.3vw, 1.85rem);
   }
 
@@ -1309,9 +1348,48 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
   display: none;
 }
 
-.clock-details.is-disabled {
+.clock-details.is-disabled,
+.clock-only-fields.is-disabled {
   opacity: 0.42;
   pointer-events: none;
+}
+
+.clock-only-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.icon-controls-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.icon-detail-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.icon-detail-fields.is-hidden {
+  display: none;
+}
+
+.icon-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.icon-seg-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 /* Compact inline duration stepper inside each phase card's Basics */
@@ -1786,6 +1864,19 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 
 .demo-overlay.is-hidden {
   display: none;
+}
+
+.demo-overlay .rtw-stage-stack {
+  gap: clamp(12px, 3vmin, 30px);
+}
+
+.demo-overlay .rtw-signal-icon {
+  font-size: clamp(64px, min(26vw, 22vh), 220px);
+  height: 1em;
+}
+
+.demo-overlay .rtw-signal-icon.is-solo {
+  font-size: clamp(110px, min(46vw, 44vh), 360px);
 }
 
 .demo-overlay .rtw-clock {

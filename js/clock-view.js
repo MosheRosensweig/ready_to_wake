@@ -12,7 +12,39 @@
   const STYLE_CLASSES = Schema.CLOCK_STYLE_IDS.map((id) => `style-${id}`);
   const GLOW_CLASSES = Schema.CLOCK_GLOW_IDS.map((id) => `glow-${id}`);
 
+  // Authentic NYC DOT pedestrian crosswalk silhouettes (solid fill="currentColor" so
+  // color + drop-shadow glow follow the exact hand fingers / walking figure contours).
+  const ICON_SVGS = {
+    hand: `<svg viewBox="0 0 100 118" fill="currentColor" aria-hidden="true">
+      <rect x="23" y="21" width="11" height="42" rx="5.5"/>
+      <rect x="37" y="9" width="11" height="52" rx="5.5"/>
+      <rect x="51" y="13" width="11" height="48" rx="5.5"/>
+      <rect x="65" y="26" width="10.5" height="38" rx="5.25"/>
+      <path d="M23 55 C23 48 30 46 37 46 L64 46 C71 46 75.5 50 75.5 57 L75.5 68 L83.5 54 C86 49.5 91.5 48.5 95 51.5 C98 54 98.5 59.5 95.5 64 L78 90 C72.5 99 64.5 107 52.5 107 L44 107 C31.5 107 23 97.5 23 84 Z"/>
+      <rect x="32" y="100" width="34" height="10" rx="5"/>
+    </svg>`,
+    walk: `<svg viewBox="0 0 100 118" fill="currentColor" aria-hidden="true">
+      <circle cx="57" cy="14" r="10.5"/>
+      <path d="M47 28 C53 26 60 28 63 34 L69 52 C70.5 56.5 68.5 61.5 64 63.5 L51 67 L43 60 Z"/>
+      <path d="M51 31 L31 44 L24 61" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M60 35 L77 49 L85 56" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M50 61 L39 87 L24 108" stroke="currentColor" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M58 59 L74 79 L79 108" stroke="currentColor" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>`
+  };
+
+  function getIconSvg(type) {
+    return ICON_SVGS[type] || '';
+  }
+
   function createClockElements() {
+    const stack = document.createElement('div');
+    stack.className = 'rtw-stage-stack';
+
+    const icon = document.createElement('div');
+    icon.className = 'rtw-signal-icon is-hidden glow-none';
+    icon.setAttribute('aria-hidden', 'true');
+
     const wrapper = document.createElement('div');
     wrapper.className = 'rtw-clock font-rounded style-solid glow-none';
     wrapper.setAttribute('aria-live', 'off');
@@ -34,12 +66,52 @@
     wrapper.appendChild(time);
     wrapper.appendChild(period);
 
-    return { wrapper, main, seconds, period, lastAppearanceKey: '', lastFitKey: '' };
+    stack.appendChild(icon);
+    stack.appendChild(wrapper);
+
+    return { stack, icon, wrapper, main, seconds, period, lastAppearanceKey: '', lastIconKey: '', lastFitKey: '' };
+  }
+
+  function applyIconState(elements, iconCfg, clockEnabled) {
+    if (!elements || !elements.icon) return false;
+    const el = elements.icon;
+    const type = iconCfg && Schema.ICON_TYPE_IDS.includes(iconCfg.type) ? iconCfg.type : 'none';
+    if (type === 'none') {
+      el.classList.add('is-hidden');
+      el.classList.remove('is-solo');
+      if (elements.lastIconKey !== 'none') {
+        el.innerHTML = '';
+        elements.lastIconKey = 'none';
+      }
+      return false;
+    }
+
+    const color = Schema.normalizeHex(iconCfg.color) || '#FFFFFF';
+    const glow = Schema.CLOCK_GLOW_IDS.includes(iconCfg.glow) ? iconCfg.glow : 'none';
+    const solo = !clockEnabled;
+    const key = `${type}|${color}|${glow}|${solo}`;
+    el.classList.remove('is-hidden');
+    el.classList.toggle('is-solo', solo);
+
+    if (elements.lastIconKey !== key) {
+      if (el.dataset.iconType !== type) {
+        el.innerHTML = getIconSvg(type);
+        el.dataset.iconType = type;
+      }
+      el.style.setProperty('--icon-color', color);
+      el.style.color = color;
+      el.classList.remove(...GLOW_CLASSES);
+      el.classList.add(`glow-${glow}`);
+      elements.lastIconKey = key;
+      // Re-fit clock beneath the icon whenever icon visibility/mode changes.
+      elements.lastFitKey = '';
+    }
+    return true;
   }
 
   function fitClockToContainer(elements) {
     if (!elements || !elements.wrapper) return;
-    const { wrapper } = elements;
+    const { wrapper, icon } = elements;
     if (wrapper.classList.contains('is-hidden')) return;
     const container = wrapper.closest('.display-stage, .demo-overlay, .preview-screen, .standby-preview-screen, .phase-inline-preview') || wrapper.parentElement;
     if (!container) return;
@@ -51,8 +123,10 @@
 
     const isDemo = container.classList.contains('demo-overlay');
     const isDisplay = container.classList.contains('display-stage');
+    const iconVisible = icon && !icon.classList.contains('is-hidden');
+    const iconReservedH = iconVisible ? (icon.offsetHeight + (isDisplay || isDemo ? 24 : 8)) : 0;
     const maxW = cw * (isDisplay || isDemo ? 0.94 : 0.90);
-    const maxH = ch * (isDemo ? 0.72 : (isDisplay ? 0.90 : 0.84));
+    const maxH = Math.max(24, ch * (isDemo ? 0.72 : (isDisplay ? 0.90 : 0.86)) - iconReservedH);
     const ratio = Math.min(1, maxW / ww, maxH / wh);
     wrapper.style.transform = ratio < 0.995 ? `scale(${ratio.toFixed(4)})` : '';
   }
@@ -137,6 +211,8 @@
   root.RTW.ClockView = {
     createClockElements,
     applyClockState,
+    applyIconState,
+    getIconSvg,
     fitClockToContainer
   };
 })(window);

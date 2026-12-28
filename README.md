@@ -155,6 +155,9 @@ The `Config` sheet uses an extensible `key | value | type | description | update
 | `phase.red.durationMinutes` | `30` | number | Red duration (`1`–`1440` min; total `≤ 1440`) |
 | `phase.red.backgroundColor` | `#D93636` | string | Red HEX background |
 | `phase.red.backgroundBrightness` | `0.68` | number | Red background brightness (`0`–`1.0`, dims toward black without dimming clock) |
+| `phase.red.icon.type` | `none` | string | Signal icon above clock (`none`, `hand`, or `walk`) |
+| `phase.red.icon.color` | `#FFFFFF` | string | Icon HEX color (defaults: White on Red/Green/Black, `#D93636` Red on Yellow) |
+| `phase.red.icon.glow` | `none` | string | Icon glow (`none`, `soft`, `medium`, `strong`) |
 | `phase.red.clock.enabled` | `false` | boolean | Show clock during Red |
 | `phase.red.clock.color` | `#FFFFFF` | string | Clock text HEX color |
 | `phase.red.clock.opacity` | `0.8` | number | Clock opacity (`0.1`–`1.0`) |

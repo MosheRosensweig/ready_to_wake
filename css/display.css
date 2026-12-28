@@ -31,6 +31,19 @@ body {
 
 /* Large, crisp bedroom readability across portrait & landscape phones.
  * Scale can push up to 300% and ClockView.fitClockToContainer keeps it inside the viewport. */
+.display-stage .rtw-stage-stack {
+  gap: clamp(12px, 3vmin, 32px);
+}
+
+.display-stage .rtw-signal-icon {
+  font-size: clamp(68px, min(28vw, 24vh), 240px);
+  height: 1em;
+}
+
+.display-stage .rtw-signal-icon.is-solo {
+  font-size: clamp(120px, min(52vw, 52vh), 420px);
+}
+
 .display-stage .rtw-clock {
   --clock-base-size: clamp(2.8rem, min(19vw, 31vh), 28rem);
   font-size: calc(var(--clock-base-size) * var(--clock-scale, 1));
