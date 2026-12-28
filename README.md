@@ -146,6 +146,9 @@ The `Config` sheet uses an extensible `key | value | type | description | update
 | `timezone` | `America/New_York` | string | IANA timezone |
 | `schedule.id` | `default` | string | Active schedule identifier |
 | `schedule.startTime` | `06:00` | string | Daily cycle start time (24h `HH:MM`) |
+| `schedule.transition.enabled` | `true` | boolean | Smoothly blend Red → Yellow → Green (leaning toward current color; Green → Black flips instantly) |
+| `schedule.transition.mode` | `continuous` | string | `continuous` (whole phase) or `minutes` (final N minutes of Red and Yellow) |
+| `schedule.transition.durationMinutes` | `10` | number | Blend duration in minutes when `mode=minutes` (`1`–`1440`) |
 | `schedule.standby.mode` | `color` | string | `color` (pitch black/custom color) or `last-phase` (stay on Green) |
 | `schedule.standby.backgroundColor` | `#000000` | string | Solid HEX color shown between wake cycles when `mode=color` |
 | `schedule.standby.clock.*` | `enabled=true`, `glow=medium`, `opacity=0.75` | mixed | Same 8 clock fields (`enabled`, `color`, `opacity`, `showSeconds`, `font`, `scale`, `style`, `glow`) for the outside-cycle screen |

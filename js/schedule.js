@@ -224,9 +224,11 @@
     }
 
     const standbyCfg = (config.schedule && config.schedule.standby) || Schema.DEFAULT_STANDBY;
+    const transitionCfg = (config.schedule && config.schedule.transition) || Schema.DEFAULT_TRANSITION;
     let resolvedPhase = activeSegment.phase;
     let resolvedPhaseId = activeSegment.phaseId;
     let resolvedPhaseIndex = activeSegment.index;
+    let nextPhase = null;
     if (inPostCycleHold && standbyCfg.mode === 'color') {
       resolvedPhaseId = 'standby';
       resolvedPhaseIndex = segments.length;
@@ -239,12 +241,22 @@
         backgroundBrightness: Number.isFinite(Number(standbyCfg.backgroundBrightness)) ? Number(standbyCfg.backgroundBrightness) : Schema.DEFAULT_BG_BRIGHTNESS,
         clock: Schema.clone(standbyCfg.clock || Schema.DEFAULT_STANDBY.clock)
       };
+    } else if (!inPostCycleHold && activeSegment.index < segments.length - 1) {
+      nextPhase = segments[activeSegment.index + 1].phase;
     }
+
+    const elapsedInSegMs = inPostCycleHold ? 0 : Math.max(0, nowMs - activeSegment.startMs);
+    const segDurationMs = inPostCycleHold ? 0 : Math.max(0, activeSegment.endMs - activeSegment.startMs);
+    const blend = resolveSegmentBackground(resolvedPhase, nextPhase, elapsedInSegMs, segDurationMs, transitionCfg);
 
     return {
       phase: resolvedPhase,
       phaseId: resolvedPhaseId,
       phaseIndex: resolvedPhaseIndex,
+      activeBgHex: blend.colorHex,
+      isTransitioning: blend.isTransitioning,
+      transitionWindowMs: blend.windowMs,
+      msUntilTransitionWindow: blend.msUntilWindow,
       inPostCycleHold,
       cycleStartMs,
       cycleEndMs,
@@ -253,6 +265,45 @@
       segments,
       totalDurationMinutes,
       timezone: timeZone
+    };
+  }
+
+  // Computes blended background color during Red -> Yellow and Yellow -> Green.
+  // Green -> Black (standby) is never blended; it flips instantly.
+  // Uses ease-in power curve (t^2.5) so the display leans toward the older color.
+  function resolveSegmentBackground(phase, nextPhase, elapsedMs, durationMs, transitionCfg) {
+    const fromHex = Schema.applyBrightness(phase.backgroundColor, phase.backgroundBrightness);
+    const enabled = Boolean(transitionCfg && transitionCfg.enabled);
+    if (!enabled || !nextPhase || phase.id === 'green' || phase.id === 'standby' || durationMs <= 0) {
+      return { colorHex: fromHex, isTransitioning: false, windowMs: 0, msUntilWindow: 0, progress: 0 };
+    }
+
+    const toHex = Schema.applyBrightness(nextPhase.backgroundColor, nextPhase.backgroundBrightness);
+    const mode = transitionCfg.mode === 'minutes' ? 'minutes' : 'continuous';
+    const rawMins = Number(transitionCfg.durationMinutes);
+    const windowMs = mode === 'minutes'
+      ? Math.min(durationMs, Math.max(1, Number.isFinite(rawMins) ? rawMins : Schema.DEFAULT_TRANSITION.durationMinutes) * 60000)
+      : durationMs;
+    const startBlendMs = Math.max(0, durationMs - windowMs);
+
+    if (elapsedMs < startBlendMs) {
+      return {
+        colorHex: fromHex,
+        isTransitioning: false,
+        windowMs,
+        msUntilWindow: startBlendMs - elapsedMs,
+        progress: 0
+      };
+    }
+
+    const rawT = Math.max(0, Math.min(1, (elapsedMs - startBlendMs) / Math.max(1, windowMs)));
+    const easedT = Schema.transitionEase(rawT);
+    return {
+      colorHex: Schema.mixHex(fromHex, toHex, easedT),
+      isTransitioning: true,
+      windowMs,
+      msUntilWindow: 0,
+      progress: rawT
     };
   }
 
@@ -346,6 +397,7 @@
     zonedWallTimeToUtcMs,
     addCalendarDays,
     resolveScheduleState,
+    resolveSegmentBackground,
     getTodayTimeline,
     formatClockParts,
     formatTimeShort,

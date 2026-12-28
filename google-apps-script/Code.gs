@@ -36,6 +36,12 @@ var STANDBY_MODES = ['last-phase', 'color'];
 var DEFAULT_STANDBY_MODE = 'color';
 var DEFAULT_STANDBY_BG = '#000000';
 var DEFAULT_BG_BRIGHTNESS = 0.68;
+var TRANSITION_MODES = ['continuous', 'minutes'];
+var DEFAULT_TRANSITION = {
+  enabled: true,
+  mode: 'continuous',
+  durationMinutes: 10
+};
 var DEFAULT_STANDBY_CLOCK = {
   enabled: true,
   color: '#FFFFFF',
@@ -206,6 +212,11 @@ function createDefaultState_() {
     schedule: {
       id: 'default',
       startTime: '06:00',
+      transition: {
+        enabled: DEFAULT_TRANSITION.enabled,
+        mode: DEFAULT_TRANSITION.mode,
+        durationMinutes: DEFAULT_TRANSITION.durationMinutes
+      },
       standby: {
         mode: DEFAULT_STANDBY_MODE,
         backgroundColor: DEFAULT_STANDBY_BG,
@@ -251,6 +262,11 @@ function readStateFromSheet_() {
     schedule: {
       id: map['schedule.id'] || 'default',
       startTime: map['schedule.startTime'] || '06:00',
+      transition: {
+        enabled: map['schedule.transition.enabled'] !== undefined ? map['schedule.transition.enabled'] : DEFAULT_TRANSITION.enabled,
+        mode: map['schedule.transition.mode'] || DEFAULT_TRANSITION.mode,
+        durationMinutes: map['schedule.transition.durationMinutes'] !== undefined ? map['schedule.transition.durationMinutes'] : DEFAULT_TRANSITION.durationMinutes
+      },
       standby: {
         mode: map['schedule.standby.mode'] || DEFAULT_STANDBY_MODE,
         backgroundColor: map['schedule.standby.backgroundColor'] || DEFAULT_STANDBY_BG,
@@ -325,6 +341,7 @@ function writeStateToSheet_(state) {
 
   var standby = state.schedule.standby || { mode: DEFAULT_STANDBY_MODE, backgroundColor: DEFAULT_STANDBY_BG, clock: DEFAULT_STANDBY_CLOCK };
   var sbClock = standby.clock || DEFAULT_STANDBY_CLOCK;
+  var trans = state.schedule.transition || DEFAULT_TRANSITION;
   var rows = [
     ['key', 'value', 'type', 'description', 'updated_at'],
     ['version', String(state.version), 'number', 'Schema version', ts],
@@ -333,6 +350,9 @@ function writeStateToSheet_(state) {
     ['timezone', sanitizeSheetText_(state.timezone), 'string', 'IANA timezone for schedule evaluation', ts],
     ['schedule.id', sanitizeSheetText_(state.schedule.id || 'default'), 'string', 'Active schedule identifier', ts],
     ['schedule.startTime', sanitizeSheetText_(state.schedule.startTime), 'string', 'Daily cycle start time (24h HH:MM)', ts],
+    ['schedule.transition.enabled', String(Boolean(trans.enabled !== undefined ? trans.enabled : DEFAULT_TRANSITION.enabled)), 'boolean', 'Smoothly blend Red -> Yellow -> Green colors (Green -> Black flips instantly)', ts],
+    ['schedule.transition.mode', sanitizeSheetText_(TRANSITION_MODES.indexOf(trans.mode) !== -1 ? trans.mode : DEFAULT_TRANSITION.mode), 'string', 'Color blend mode (continuous or minutes)', ts],
+    ['schedule.transition.durationMinutes', String(isFinite(Number(trans.durationMinutes)) ? Math.round(Number(trans.durationMinutes)) : DEFAULT_TRANSITION.durationMinutes), 'number', 'Blend duration at end of Red and Yellow when mode=minutes', ts],
     ['schedule.standby.mode', sanitizeSheetText_(standby.mode || DEFAULT_STANDBY_MODE), 'string', 'Outside-cycle mode (last-phase or color)', ts],
     ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY_BG, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts],
     ['schedule.standby.backgroundBrightness', String(Math.round((standby.backgroundBrightness !== undefined && isFinite(Number(standby.backgroundBrightness)) ? Number(standby.backgroundBrightness) : DEFAULT_BG_BRIGHTNESS) * 100) / 100), 'number', 'Outside-cycle background brightness (0 to 1.0)', ts],
@@ -555,6 +575,26 @@ function validateConfig_(raw) {
   }
   var standbyClock = validateClock_(standbyRaw.clock, DEFAULT_STANDBY_CLOCK, 'Standby', errors, false);
 
+  var transRaw = sched.transition && typeof sched.transition === 'object' ? sched.transition : {};
+  var transEnabled = transRaw.enabled !== undefined && transRaw.enabled !== null && String(transRaw.enabled).trim() !== ''
+    ? parseBool_(transRaw.enabled)
+    : DEFAULT_TRANSITION.enabled;
+  if (transEnabled === null) {
+    errors.push('transition.enabled must be true or false.');
+  }
+  var transMode = transRaw.mode !== undefined && transRaw.mode !== null && String(transRaw.mode).trim() !== ''
+    ? String(transRaw.mode).trim().toLowerCase()
+    : DEFAULT_TRANSITION.mode;
+  if (TRANSITION_MODES.indexOf(transMode) === -1) {
+    errors.push('transition.mode must be continuous or minutes.');
+  }
+  var transDur = transRaw.durationMinutes !== undefined && transRaw.durationMinutes !== null && String(transRaw.durationMinutes).trim() !== ''
+    ? Number(transRaw.durationMinutes)
+    : DEFAULT_TRANSITION.durationMinutes;
+  if (!isFinite(transDur) || Math.floor(transDur) !== transDur || transDur < 1 || transDur > 1440) {
+    errors.push('transition.durationMinutes must be an integer between 1 and 1440.');
+  }
+
   var phases = {};
   var totalMinutes = 0;
 
@@ -635,6 +675,11 @@ function validateConfig_(raw) {
       schedule: {
         id: scheduleId,
         startTime: startTime,
+        transition: {
+          enabled: transEnabled,
+          mode: transMode,
+          durationMinutes: Math.round(transDur)
+        },
         standby: {
           mode: standbyMode,
           backgroundColor: standbyBg,

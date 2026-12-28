@@ -69,8 +69,14 @@
     const phase = state.phase;
     const clockCfg = phase.clock;
 
-    // 1. Update background color (with brightness dimming toward black) only when it actually changes.
-    const effectiveBg = Schema.applyBrightness(phase.backgroundColor, phase.backgroundBrightness);
+    // 1. Update background color (with brightness dimming and smooth Red->Yellow->Green blending).
+    // Green <-> Black flips instantaneously like a switch.
+    const instantSwitch = hasRenderedOnce && lastPhaseId !== null && lastPhaseId !== phase.id &&
+      (phase.id === 'standby' || lastPhaseId === 'standby');
+    const effectiveBg = state.activeBgHex || Schema.applyBrightness(phase.backgroundColor, phase.backgroundBrightness);
+    if (instantSwitch) {
+      stage.classList.add('no-transition');
+    }
     if (effectiveBg !== lastBgColor) {
       stage.style.backgroundColor = effectiveBg;
       document.body.style.backgroundColor = effectiveBg;
@@ -98,8 +104,8 @@
 
     ClockView.applyClockState(clockEls, clockCfg, nowMs, state.timezone);
 
-    // On first frame, suppress transitions so cold boot never flashes from dark slate.
-    if (!hasRenderedOnce) {
+    // On first frame (or instant Green<->Black flip), suppress transitions for one paint frame.
+    if (!hasRenderedOnce || instantSwitch) {
       hasRenderedOnce = true;
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -108,7 +114,7 @@
       });
     }
 
-    // 4. Schedule next tick aligned to exact second/minute or phase transition boundary.
+    // 4. Schedule next tick aligned to exact second/minute, blend step, or phase boundary.
     const msUntilTransition = Math.max(250, state.nextTransitionMs - nowMs);
     let msUntilClockTick;
     if (clockCfg.enabled && clockCfg.showSeconds) {
@@ -117,8 +123,13 @@
       msUntilClockTick = 60000 - (nowMs % 60000) + 50;
     }
 
-    // Cap wakeup interval at 60s so browser sleep/wake clock jumps are caught rapidly.
-    const delay = Math.min(msUntilTransition, msUntilClockTick, 60000);
+    let delay = Math.min(msUntilTransition, msUntilClockTick, 60000);
+    if (state.isTransitioning) {
+      const stepMs = state.transitionWindowMs <= 300000 ? 1000 : 2000;
+      delay = Math.min(delay, stepMs);
+    } else if (state.msUntilTransitionWindow > 0) {
+      delay = Math.min(delay, Math.max(250, state.msUntilTransitionWindow));
+    }
     renderTimerId = setTimeout(renderAndSchedule, delay);
   }
 

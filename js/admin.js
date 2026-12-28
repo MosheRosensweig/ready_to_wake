@@ -52,6 +52,12 @@
     inputStartTime: document.getElementById('input-start-time'),
     startTimeEcho: document.getElementById('start-time-echo'),
     inputTimezone: document.getElementById('input-timezone'),
+    inputTransitionEnabled: document.getElementById('input-transition-enabled'),
+    transitionControls: document.getElementById('transition-controls'),
+    transModeBtns: Array.from(document.querySelectorAll('[data-trans-mode]')),
+    transitionDurationField: document.getElementById('transition-duration-field'),
+    inputTransitionMinutes: document.getElementById('input-transition-minutes'),
+    transitionModeNote: document.getElementById('transition-mode-note'),
     timezoneNowEcho: document.getElementById('timezone-now-echo'),
     timelineBar: document.getElementById('timeline-bar'),
     timelineLegend: document.getElementById('timeline-legend'),
@@ -358,6 +364,13 @@
       draftConfig.schedule.standby.clock = Schema.clone(Schema.DEFAULT_STANDBY.clock);
     }
     return draftConfig.schedule.standby;
+  }
+
+  function ensureTransition() {
+    if (!draftConfig.schedule.transition) {
+      draftConfig.schedule.transition = Schema.clone(Schema.DEFAULT_TRANSITION);
+    }
+    return draftConfig.schedule.transition;
   }
 
   function buildClockControls(id, labelName, descText, getClockFn) {
@@ -1717,6 +1730,17 @@
     dom.inputStartTime.value = draftConfig.schedule.startTime;
     populateTimezones(draftConfig.timezone);
 
+    const trans = ensureTransition();
+    if (dom.inputTransitionEnabled) {
+      dom.inputTransitionEnabled.checked = Boolean(trans.enabled);
+    }
+    if (dom.inputTransitionMinutes) {
+      dom.inputTransitionMinutes.value = Number.isFinite(Number(trans.durationMinutes))
+        ? String(trans.durationMinutes)
+        : String(Schema.DEFAULT_TRANSITION.durationMinutes);
+      dom.inputTransitionMinutes.classList.remove('is-invalid');
+    }
+
     const standby = ensureStandby();
     if (blackPanelRef) {
       blackPanelRef.bgPicker.value = standby.backgroundColor;
@@ -1774,7 +1798,58 @@
     return whiteRatio >= darkRatio ? '#FFFFFF' : '#0F172A';
   }
 
+  function buildSegmentGradient(seg, nextSeg, trans) {
+    const fromHex = getEffectiveBg(seg.phase);
+    if (!trans || !trans.enabled || !nextSeg || seg.phaseId === 'green') {
+      return fromHex;
+    }
+    const durMs = Math.max(1, seg.durationMinutes * 60000);
+    const stops = [];
+    for (let i = 0; i <= 10; i += 1) {
+      const pct = i * 10;
+      const elapsed = durMs * (i / 10);
+      const b = Schedule.resolveSegmentBackground(seg.phase, nextSeg.phase, elapsed, durMs, trans);
+      stops.push(`${b.colorHex} ${pct}%`);
+    }
+    return `linear-gradient(to right, ${stops.join(', ')})`;
+  }
+
+  function refreshTransitionUi() {
+    const trans = ensureTransition();
+    const enabled = Boolean(trans.enabled);
+    const mode = trans.mode === 'minutes' ? 'minutes' : 'continuous';
+    const mins = Number(trans.durationMinutes);
+    const isDurValid = Number.isInteger(mins) && mins >= Schema.MIN_PHASE_MINUTES && mins <= Schema.MAX_PHASE_MINUTES;
+
+    if (dom.inputTransitionEnabled) dom.inputTransitionEnabled.checked = enabled;
+    if (dom.transitionControls) dom.transitionControls.classList.toggle('is-hidden', !enabled);
+    dom.transModeBtns.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.transMode === mode);
+    });
+    if (dom.transitionDurationField) {
+      dom.transitionDurationField.classList.toggle('is-hidden', mode !== 'minutes');
+    }
+    if (dom.inputTransitionMinutes) {
+      dom.inputTransitionMinutes.classList.toggle('is-invalid', enabled && mode === 'minutes' && !isDurValid);
+      if (document.activeElement !== dom.inputTransitionMinutes) {
+        dom.inputTransitionMinutes.value = Number.isFinite(mins) ? String(mins) : '';
+      }
+    }
+    if (dom.transitionModeNote) {
+      if (!enabled) {
+        dom.transitionModeNote.textContent = 'Colors change at each phase boundary. Green → Black flips instantly.';
+      } else if (mode === 'continuous') {
+        dom.transitionModeNote.textContent = 'Gradually blends across the whole Red → Yellow and Yellow → Green phase (leaning toward the current color). Green → Black flips instantly.';
+      } else {
+        const label = isDurValid ? Schedule.formatDuration(mins) : 'your chosen duration';
+        dom.transitionModeNote.textContent = `Stays solid until the final ${label} of Red and Yellow, then eases into the next color (capped at phase length). Green → Black flips instantly.`;
+      }
+    }
+  }
+
   function refreshTimeline() {
+    refreshTransitionUi();
+    const trans = ensureTransition();
     const nowMs = Date.now();
     const tz = Schema.isValidTimeZone(draftConfig.timezone) ? draftConfig.timezone : Schema.detectTimeZone();
     dom.startTimeEcho.textContent = Schedule.formatStartTime12h(draftConfig.schedule.startTime);
@@ -1797,13 +1872,15 @@
     dom.timelineBar.innerHTML = '';
     dom.timelineLegend.innerHTML = '';
 
-    for (const seg of timeline.segments) {
+    for (let idx = 0; idx < timeline.segments.length; idx += 1) {
+      const seg = timeline.segments[idx];
+      const nextSeg = idx < timeline.segments.length - 1 ? timeline.segments[idx + 1] : null;
       const actualDur = draftConfig.schedule.phases[seg.phaseId].durationMinutes;
       const barSeg = document.createElement('div');
       barSeg.className = 'timeline-seg';
       barSeg.style.flexGrow = String(Math.max(1, seg.durationMinutes));
       const effectiveSegBg = getEffectiveBg(seg.phase);
-      barSeg.style.backgroundColor = effectiveSegBg;
+      barSeg.style.background = buildSegmentGradient(seg, nextSeg, trans);
       barSeg.style.color = chooseReadableText(effectiveSegBg);
 
       const n = document.createElement('span');
@@ -2364,6 +2441,35 @@
       applyDemoPhase(nextIdx, false);
     }
 
+    // Apply live smooth color blend inside Demo Preview matching Display Mode's exact curve.
+    const trans = ensureTransition();
+    const curSeg = demo.segments[demo.activeIndex];
+    const nextSeg = demo.activeIndex >= 0 && demo.activeIndex < demo.segments.length - 1
+      ? demo.segments[demo.activeIndex + 1]
+      : null;
+    if (curSeg && trans.enabled && nextSeg && curSeg.phase.id !== 'green') {
+      const scaledTrans = trans.mode === 'minutes'
+        ? {
+            enabled: true,
+            mode: 'minutes',
+            durationMinutes: Math.max(
+              0.01,
+              (Math.min(Number(trans.durationMinutes) || 10, curSeg.phase.durationMinutes) / Math.max(1, curSeg.phase.durationMinutes)) *
+              (curSeg.durationMs / 60000)
+            )
+          }
+        : { enabled: true, mode: 'continuous', durationMinutes: 10 };
+      const blend = Schedule.resolveSegmentBackground(
+        curSeg.phase,
+        nextSeg.phase,
+        Math.max(0, demo.elapsedMs - curSeg.startMs),
+        curSeg.durationMs,
+        scaledTrans
+      );
+      dom.demoOverlay.classList.add('no-transition');
+      dom.demoOverlay.style.backgroundColor = blend.colorHex;
+    }
+
     updateDemoProgress();
     demo.rafId = requestAnimationFrame(demoFrame);
   }
@@ -2421,6 +2527,7 @@
       demo.rafId = null;
     }
     dom.demoOverlay.classList.add('is-hidden');
+    dom.demoOverlay.classList.remove('no-transition');
     document.body.style.overflow = '';
   }
 
@@ -2457,6 +2564,54 @@
       schedulePreviewClockTick();
     }
   });
+
+  if (dom.inputTransitionEnabled) {
+    dom.inputTransitionEnabled.addEventListener('change', () => {
+      ensureTransition().enabled = dom.inputTransitionEnabled.checked;
+      onDraftChanged();
+    });
+  }
+  dom.transModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.transMode === 'minutes' ? 'minutes' : 'continuous';
+      ensureTransition().mode = mode;
+      onDraftChanged();
+    });
+  });
+  if (dom.inputTransitionMinutes) {
+    dom.inputTransitionMinutes.addEventListener('input', () => {
+      const raw = dom.inputTransitionMinutes.value.trim();
+      const num = Number(raw);
+      if (raw !== '' && Number.isInteger(num) && num >= Schema.MIN_PHASE_MINUTES && num <= Schema.MAX_PHASE_MINUTES) {
+        ensureTransition().durationMinutes = num;
+        dom.inputTransitionMinutes.classList.remove('is-invalid');
+        onDraftChanged();
+      } else {
+        dom.inputTransitionMinutes.classList.add('is-invalid');
+      }
+    });
+    dom.inputTransitionMinutes.addEventListener('blur', () => {
+      const trans = ensureTransition();
+      const raw = dom.inputTransitionMinutes.value.trim();
+      const num = Number(raw);
+      if (raw !== '' && Number.isFinite(num)) {
+        const clamped = Math.max(Schema.MIN_PHASE_MINUTES, Math.min(Schema.MAX_PHASE_MINUTES, Math.round(num)));
+        trans.durationMinutes = clamped;
+        dom.inputTransitionMinutes.value = String(clamped);
+        dom.inputTransitionMinutes.classList.remove('is-invalid');
+        onDraftChanged();
+      } else {
+        dom.inputTransitionMinutes.value = String(trans.durationMinutes);
+        dom.inputTransitionMinutes.classList.remove('is-invalid');
+      }
+    });
+    dom.inputTransitionMinutes.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        dom.inputTransitionMinutes.blur();
+      }
+    });
+  }
 
   dom.btnApply.addEventListener('click', () => applyChanges(false));
   dom.btnDiscard.addEventListener('click', () => {

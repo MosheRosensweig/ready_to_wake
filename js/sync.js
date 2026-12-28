@@ -547,13 +547,13 @@
       };
     }
 
-    // Detect an older deployed Code.gs that silently dropped newly added fields (e.g. Black Panel).
+    // Detect an older deployed Code.gs that silently dropped newly added fields.
     if (Schema.computeSignature(savedRes.config) !== Schema.computeSignature(validation.config)) {
       return {
         ok: false,
         error: 'outdated-backend',
         latestRevision: savedRes.config.revision,
-        message: 'Your Google Apps Script (Code.gs) is an older version and did not save the Black Panel changes. Open your Sheet → Extensions → Apps Script, paste the latest Code.gs, Save, then Deploy → Manage deployments → Edit → New version → Deploy.'
+        message: 'Your Google Apps Script (Code.gs) is an older version and did not save all changes (such as Color Transition settings). Open your Sheet → Extensions → Apps Script, paste the latest Code.gs, Save, then Deploy → Manage deployments → Edit → New version → Deploy.'
       };
     }
 

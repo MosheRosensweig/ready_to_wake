@@ -933,6 +933,50 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
   color: var(--text-tertiary);
 }
 
+.transition-settings {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.transition-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.transition-controls.is-hidden {
+  display: none;
+}
+
+.transition-dur-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.transition-dur-input {
+  width: 96px;
+  font-variant-numeric: tabular-nums;
+}
+
+.transition-dur-unit {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.transition-note {
+  margin: 0;
+}
+
 /* Duration steppers */
 .duration-grid {
   display: grid;

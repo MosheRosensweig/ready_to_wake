@@ -24,8 +24,8 @@
   <link rel="icon" type="image/svg+xml" href="./assets/admin-icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/admin-icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/admin-icon-180.png">
-  <link rel="stylesheet" href="./css/base.css?v=31">
-  <link rel="stylesheet" href="./css/admin.css?v=31">
+  <link rel="stylesheet" href="./css/base.css?v=32">
+  <link rel="stylesheet" href="./css/admin.css?v=32">
 </head>
 <body data-layout="collapsible" data-mode="simple">
   <header class="app-header">
@@ -162,6 +162,39 @@
           <p class="timeline-note" id="timeline-note"></p>
         </div>
 
+        <div class="transition-settings" id="transition-settings">
+          <label class="toggle-row">
+            <span class="toggle-text">
+              <span class="toggle-label">Smooth color blend</span>
+              <span class="toggle-desc">Blend Red → Yellow → Green (leaning toward the current color). Green → Black flips instantly.</span>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="input-transition-enabled" checked>
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+          <div class="transition-controls" id="transition-controls">
+            <div class="field">
+              <span class="field-label">Blend timing</span>
+              <div class="segmented segmented-2" role="group" aria-label="Color blend timing">
+                <button class="segmented-btn is-active" type="button" id="btn-trans-continuous" data-trans-mode="continuous">Whole phase</button>
+                <button class="segmented-btn" type="button" id="btn-trans-minutes" data-trans-mode="minutes">Set minutes</button>
+              </div>
+            </div>
+            <div class="field is-hidden" id="transition-duration-field">
+              <label class="field-label" for="input-transition-minutes">
+                <span>Blend duration</span>
+                <span class="field-hint">Final minutes of Red &amp; Yellow</span>
+              </label>
+              <div class="transition-dur-row">
+                <input class="input transition-dur-input" type="number" id="input-transition-minutes" inputmode="numeric" min="1" max="1440" step="1" value="10">
+                <span class="transition-dur-unit">min</span>
+              </div>
+            </div>
+            <p class="help-text transition-note" id="transition-mode-note"></p>
+          </div>
+        </div>
+
         <div class="duration-grid advanced-only" id="duration-grid"></div>
       </div>
     </section>
@@ -277,11 +310,11 @@
     </div>
   </div>
 
-  <script src="./js/config-source.js?v=31"></script>
-  <script src="./js/schema.js?v=31"></script>
-  <script src="./js/schedule.js?v=31"></script>
-  <script src="./js/sync.js?v=31"></script>
-  <script src="./js/clock-view.js?v=31"></script>
-  <script src="./js/admin.js?v=31"></script>
+  <script src="./js/config-source.js?v=32"></script>
+  <script src="./js/schema.js?v=32"></script>
+  <script src="./js/schedule.js?v=32"></script>
+  <script src="./js/sync.js?v=32"></script>
+  <script src="./js/clock-view.js?v=32"></script>
+  <script src="./js/admin.js?v=32"></script>
 </body>
 </html>

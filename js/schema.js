@@ -59,6 +59,14 @@
     glow: 'none'
   };
 
+  const TRANSITION_MODES = ['continuous', 'minutes'];
+  const DEFAULT_TRANSITION = {
+    enabled: true,
+    mode: 'continuous',
+    durationMinutes: 10
+  };
+  const TRANSITION_EASE_POWER = 2.5;
+
   const STANDBY_MODES = ['last-phase', 'color'];
   const DEFAULT_STANDBY = {
     mode: 'color',
@@ -225,6 +233,7 @@
       schedule: {
         id: 'default',
         startTime: '06:00',
+        transition: clone(DEFAULT_TRANSITION),
         standby: {
           mode: DEFAULT_STANDBY.mode,
           backgroundColor: DEFAULT_STANDBY.backgroundColor,
@@ -481,6 +490,32 @@
       false
     );
 
+    // Optional color transition settings (backward compatible; enabled & continuous by default).
+    const transRaw = scheduleRaw.transition && typeof scheduleRaw.transition === 'object' ? scheduleRaw.transition : {};
+    const transEnabledRaw = transRaw.enabled !== undefined && transRaw.enabled !== null && String(transRaw.enabled).trim() !== ''
+      ? parseBoolean(transRaw.enabled)
+      : DEFAULT_TRANSITION.enabled;
+    if (transEnabledRaw === null) {
+      errors.push('Transition enabled flag must be true or false.');
+    }
+    const transMode = transRaw.mode !== undefined && transRaw.mode !== null && String(transRaw.mode).trim() !== ''
+      ? String(transRaw.mode).trim().toLowerCase()
+      : DEFAULT_TRANSITION.mode;
+    if (!TRANSITION_MODES.includes(transMode)) {
+      errors.push('Transition mode must be "continuous" or "minutes".');
+    }
+    const transDurRaw = transRaw.durationMinutes !== undefined && transRaw.durationMinutes !== null && String(transRaw.durationMinutes).trim() !== ''
+      ? parseStrictNumber(transRaw.durationMinutes)
+      : DEFAULT_TRANSITION.durationMinutes;
+    if (
+      transDurRaw === null ||
+      !Number.isInteger(transDurRaw) ||
+      transDurRaw < MIN_PHASE_MINUTES ||
+      transDurRaw > MAX_PHASE_MINUTES
+    ) {
+      errors.push(`Transition duration must be a whole number between ${MIN_PHASE_MINUTES} and ${MAX_PHASE_MINUTES} minutes.`);
+    }
+
     const phasesRaw = scheduleRaw.phases;
     if (!phasesRaw || typeof phasesRaw !== 'object') {
       return { valid: false, errors: ['Missing phase definitions.'], config: null };
@@ -573,6 +608,11 @@
             backgroundBrightness: standbyBrightnessRaw !== null ? Math.round(standbyBrightnessRaw * 100) / 100 : DEFAULT_STANDBY.backgroundBrightness,
             clock: standbyClock
           },
+          transition: {
+            enabled: transEnabledRaw !== null ? transEnabledRaw : DEFAULT_TRANSITION.enabled,
+            mode: TRANSITION_MODES.includes(transMode) ? transMode : DEFAULT_TRANSITION.mode,
+            durationMinutes: transDurRaw !== null ? Math.round(transDurRaw) : DEFAULT_TRANSITION.durationMinutes
+          },
           phases
         }
       }
@@ -615,11 +655,18 @@
     const sbOpacity = Number(sbClock.opacity);
     const sbScale = Number(sbClock.scale);
     const sbBgB = Number(standby.backgroundBrightness);
+    const trans = (config.schedule && config.schedule.transition) || DEFAULT_TRANSITION;
+    const transDur = Number(trans.durationMinutes);
     return JSON.stringify({
       version: config.version,
       timezone: config.timezone,
       scheduleId: config.schedule.id,
       startTime: config.schedule.startTime,
+      transition: {
+        enabled: trans.enabled !== undefined ? Boolean(trans.enabled) : DEFAULT_TRANSITION.enabled,
+        mode: TRANSITION_MODES.includes(trans.mode) ? trans.mode : DEFAULT_TRANSITION.mode,
+        durationMinutes: Number.isFinite(transDur) ? Math.round(transDur) : DEFAULT_TRANSITION.durationMinutes
+      },
       standby: {
         mode: standby.mode || DEFAULT_STANDBY.mode,
         backgroundColor: standby.backgroundColor || DEFAULT_STANDBY.backgroundColor,
@@ -662,6 +709,7 @@
     const ts = config.updatedAt || new Date().toISOString();
     const standby = (config.schedule && config.schedule.standby) || DEFAULT_STANDBY;
     const sbClock = standby.clock || DEFAULT_STANDBY.clock;
+    const trans = (config.schedule && config.schedule.transition) || DEFAULT_TRANSITION;
     const rows = [
       ['key', 'value', 'type', 'description', 'updated_at'],
       ['version', String(config.version), 'number', 'Schema version', ts],
@@ -670,6 +718,9 @@
       ['timezone', config.timezone, 'string', 'IANA timezone for schedule evaluation', ts],
       ['schedule.id', config.schedule.id || 'default', 'string', 'Active schedule identifier', ts],
       ['schedule.startTime', config.schedule.startTime, 'string', 'Daily cycle start time (24h HH:MM)', ts],
+      ['schedule.transition.enabled', String(Boolean(trans.enabled !== undefined ? trans.enabled : DEFAULT_TRANSITION.enabled)), 'boolean', 'Smoothly blend Red -> Yellow -> Green colors (Green -> Black flips instantly)', ts],
+      ['schedule.transition.mode', TRANSITION_MODES.includes(trans.mode) ? trans.mode : DEFAULT_TRANSITION.mode, 'string', 'Color blend mode (continuous or minutes)', ts],
+      ['schedule.transition.durationMinutes', String(Number.isFinite(Number(trans.durationMinutes)) ? Math.round(Number(trans.durationMinutes)) : DEFAULT_TRANSITION.durationMinutes), 'number', 'Blend duration at end of Red and Yellow when mode=minutes', ts],
       ['schedule.standby.mode', standby.mode || DEFAULT_STANDBY.mode, 'string', 'Outside-cycle mode (last-phase or color)', ts],
       ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY.backgroundColor, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts],
       ['schedule.standby.backgroundBrightness', String(Math.round((Number.isFinite(Number(standby.backgroundBrightness)) ? Number(standby.backgroundBrightness) : DEFAULT_BG_BRIGHTNESS) * 100) / 100), 'number', 'Outside-cycle background brightness (0 to 1.0)', ts],
@@ -769,6 +820,17 @@
       schedule: {
         id: map['schedule.id'] || 'default',
         startTime: map['schedule.startTime'],
+        transition: [
+          'enabled',
+          'mode',
+          'durationMinutes'
+        ].some((k) => map[`schedule.transition.${k}`] !== undefined)
+          ? {
+              enabled: map['schedule.transition.enabled'],
+              mode: map['schedule.transition.mode'],
+              durationMinutes: map['schedule.transition.durationMinutes']
+            }
+          : undefined,
         standby: {
           mode: map['schedule.standby.mode'],
           backgroundColor: map['schedule.standby.backgroundColor'],
@@ -917,6 +979,26 @@
     return '#' + [r, g, bl].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase();
   }
 
+  function transitionEase(t) {
+    const clamped = Math.max(0, Math.min(1, Number(t) || 0));
+    return Math.pow(clamped, TRANSITION_EASE_POWER);
+  }
+
+  function mixHex(hexA, hexB, t) {
+    const aHex = normalizeHex(hexA) || '#000000';
+    const bHex = normalizeHex(hexB) || '#000000';
+    const clamped = Math.max(0, Math.min(1, Number(t) || 0));
+    if (clamped <= 0) return aHex;
+    if (clamped >= 1) return bHex;
+    const rgbA = hexToRgb(aHex);
+    const rgbB = hexToRgb(bHex);
+    if (!rgbA || !rgbB) return aHex;
+    const r = Math.round(rgbA.r + (rgbB.r - rgbA.r) * clamped);
+    const g = Math.round(rgbA.g + (rgbB.g - rgbA.g) * clamped);
+    const b = Math.round(rgbA.b + (rgbB.b - rgbA.b) * clamped);
+    return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
   return {
     SCHEMA_VERSION,
     MAX_CYCLE_MINUTES,
@@ -936,6 +1018,9 @@
     CLOCK_GLOWS,
     CLOCK_GLOW_IDS,
     DEFAULT_CLOCK_APPEARANCE,
+    TRANSITION_MODES,
+    DEFAULT_TRANSITION,
+    TRANSITION_EASE_POWER,
     STANDBY_MODES,
     DEFAULT_STANDBY,
     PHASE_IDS,
@@ -957,6 +1042,8 @@
     configToCsv,
     parseCsv,
     applyBrightness,
+    transitionEase,
+    mixHex,
     blendOverHex,
     contrastRatio
   };

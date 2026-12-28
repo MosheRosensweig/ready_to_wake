@@ -5,6 +5,9 @@ updatedAt,2026-12-27T21:00:00.000Z,string,Last configuration update (ISO 8601 UT
 timezone,America/New_York,string,IANA timezone for schedule evaluation,2026-12-27T21:00:00.000Z
 schedule.id,default,string,Active schedule identifier,2026-12-27T21:00:00.000Z
 schedule.startTime,06:00,string,Daily cycle start time (24h HH:MM),2026-12-27T21:00:00.000Z
+schedule.transition.enabled,true,boolean,Smoothly blend Red -> Yellow -> Green colors (Green -> Black flips instantly),2026-12-27T21:00:00.000Z
+schedule.transition.mode,continuous,string,Color blend mode (continuous or minutes),2026-12-27T21:00:00.000Z
+schedule.transition.durationMinutes,10,number,Blend duration at end of Red and Yellow when mode=minutes,2026-12-27T21:00:00.000Z
 schedule.standby.mode,color,string,Outside-cycle mode (last-phase or color),2026-12-27T21:00:00.000Z
 schedule.standby.backgroundColor,#000000,string,Outside-cycle solid HEX color (when mode=color),2026-12-27T21:00:00.000Z
 schedule.standby.backgroundBrightness,0.68,number,Outside-cycle background brightness (0 to 1.0),2026-12-27T21:00:00.000Z
