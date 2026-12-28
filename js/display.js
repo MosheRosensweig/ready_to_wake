@@ -10,7 +10,10 @@
 
   const stage = document.getElementById('display-stage');
   const syncGlowRing = document.getElementById('sync-glow-ring');
+  const actionsBar = document.getElementById('display-actions');
+  const installHint = document.getElementById('install-hint');
   const fullscreenBtn = document.getElementById('btn-fullscreen');
+  const installBtn = document.getElementById('btn-install-app');
   const fullscreenBtnLabel = document.getElementById('fullscreen-btn-label');
   const fullscreenIconEnter = document.getElementById('fullscreen-icon-enter');
   const fullscreenIconExit = document.getElementById('fullscreen-icon-exit');
@@ -18,7 +21,10 @@
   const clockEls = ClockView.createClockElements();
   stage.appendChild(clockEls.wrapper);
   let syncGlowTimerId = null;
-  let fullscreenHideTimerId = null;
+  let actionsHideTimerId = null;
+  let installHintTimerId = null;
+  let deferredInstallPrompt = null;
+  let isAppInstalled = isStandaloneMode();
 
   let syncTarget = Sync.getSyncTarget();
   let activeConfig = Sync.loadCachedDisplayConfig(syncTarget) || Schema.createDefaultConfig();
@@ -286,7 +292,14 @@
   });
   window.addEventListener('storage', handleStorageEvent);
 
-  // Tap-to-reveal Full Screen button (auto-fades after 5 seconds)
+  // Tap-to-reveal action buttons (Full Screen + Install App; auto-fade after 5 seconds)
+  function isStandaloneMode() {
+    return (
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+  }
+
   function isFullscreenSupported() {
     const docEl = document.documentElement;
     return Boolean(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
@@ -294,6 +307,10 @@
 
   function isFullscreenActive() {
     return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function shouldShowInstallButton() {
+    return Boolean(installBtn) && !isAppInstalled && !isStandaloneMode();
   }
 
   function updateFullscreenButtonLabel() {
@@ -305,32 +322,70 @@
     if (fullscreenIconExit) fullscreenIconExit.style.display = active ? 'block' : 'none';
   }
 
-  function hideFullscreenButton() {
-    if (fullscreenHideTimerId !== null) {
-      clearTimeout(fullscreenHideTimerId);
-      fullscreenHideTimerId = null;
-    }
+  function syncActionButtonsVisibility() {
+    const canFs = Boolean(fullscreenBtn) && isFullscreenSupported();
+    const canInstall = shouldShowInstallButton();
     if (fullscreenBtn) {
-      fullscreenBtn.classList.remove('is-visible');
-      fullscreenBtn.setAttribute('aria-hidden', 'true');
+      fullscreenBtn.classList.toggle('is-hidden', !canFs);
+    }
+    if (installBtn) {
+      installBtn.classList.toggle('is-hidden', !canInstall);
+    }
+    return canFs || canInstall;
+  }
+
+  function hideDisplayActions() {
+    if (actionsHideTimerId !== null) {
+      clearTimeout(actionsHideTimerId);
+      actionsHideTimerId = null;
+    }
+    if (actionsBar) {
+      actionsBar.classList.remove('is-visible');
+      actionsBar.setAttribute('aria-hidden', 'true');
     }
   }
 
-  function showFullscreenButton() {
-    if (!fullscreenBtn || !isFullscreenSupported()) {
+  function hideInstallHint() {
+    if (installHintTimerId !== null) {
+      clearTimeout(installHintTimerId);
+      installHintTimerId = null;
+    }
+    if (installHint) {
+      installHint.classList.remove('is-visible');
+      installHint.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function showInstallHint() {
+    if (!installHint) return;
+    const ua = navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    installHint.textContent = isIos
+      ? 'To install Ready to Wake: tap Share (□↑) → Add to Home Screen.'
+      : 'To install Ready to Wake: open your browser menu (⋮) → Install app / Add to Home screen.';
+    installHint.classList.add('is-visible');
+    installHint.setAttribute('aria-hidden', 'false');
+    if (installHintTimerId !== null) {
+      clearTimeout(installHintTimerId);
+    }
+    installHintTimerId = setTimeout(hideInstallHint, 8000);
+  }
+
+  function showDisplayActions() {
+    if (!actionsBar || !syncActionButtonsVisibility()) {
       return;
     }
     updateFullscreenButtonLabel();
-    fullscreenBtn.classList.add('is-visible');
-    fullscreenBtn.setAttribute('aria-hidden', 'false');
-    if (fullscreenHideTimerId !== null) {
-      clearTimeout(fullscreenHideTimerId);
+    actionsBar.classList.add('is-visible');
+    actionsBar.setAttribute('aria-hidden', 'false');
+    if (actionsHideTimerId !== null) {
+      clearTimeout(actionsHideTimerId);
     }
-    fullscreenHideTimerId = setTimeout(hideFullscreenButton, 5000);
+    actionsHideTimerId = setTimeout(hideDisplayActions, 5000);
   }
 
   async function toggleFullscreen() {
-    hideFullscreenButton();
+    hideDisplayActions();
     try {
       if (isFullscreenActive()) {
         if (document.exitFullscreen) {
@@ -353,6 +408,59 @@
     }
   }
 
+  async function handleInstallClick() {
+    hideDisplayActions();
+    if (deferredInstallPrompt) {
+      const promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          isAppInstalled = true;
+          hideInstallHint();
+        }
+      } catch (_) {
+        showInstallHint();
+      }
+      return;
+    }
+    showInstallHint();
+  }
+
+  if (!isAppInstalled) {
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      syncActionButtonsVisibility();
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    isAppInstalled = true;
+    hideInstallHint();
+    syncActionButtonsVisibility();
+    if (!isFullscreenSupported()) {
+      hideDisplayActions();
+    }
+  });
+
+  if (window.matchMedia) {
+    const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+    const onStandaloneChange = (event) => {
+      if (event.matches) {
+        isAppInstalled = true;
+        deferredInstallPrompt = null;
+        hideInstallHint();
+        syncActionButtonsVisibility();
+      }
+    };
+    if (standaloneQuery.addEventListener) {
+      standaloneQuery.addEventListener('change', onStandaloneChange);
+    }
+  }
+
   if (fullscreenBtn) {
     fullscreenBtn.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -361,6 +469,24 @@
     fullscreenBtn.addEventListener('pointerdown', (event) => {
       event.stopPropagation();
       requestWakeLock();
+    });
+  }
+
+  if (installBtn) {
+    installBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      handleInstallClick();
+    });
+    installBtn.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      requestWakeLock();
+    });
+  }
+
+  if (installHint) {
+    installHint.addEventListener('click', (event) => {
+      event.stopPropagation();
+      hideInstallHint();
     });
   }
 
@@ -380,14 +506,16 @@
   });
 
   // Some mobile browsers require a user gesture before allowing Wake Lock.
-  // Tapping the display stage also reveals the Full Screen button for 5 seconds.
+  // Tapping the display stage also reveals Full Screen + Install App for 5 seconds.
   stage.addEventListener('click', () => {
     requestWakeLock();
-    showFullscreenButton();
+    hideInstallHint();
+    showDisplayActions();
   });
   document.addEventListener('touchstart', () => {
     requestWakeLock();
   }, { passive: true });
+  syncActionButtonsVisibility();
 
   // Bootstrap immediately with cached/default config, then fetch latest remotely.
   if (syncTarget.mode === 'local') {
