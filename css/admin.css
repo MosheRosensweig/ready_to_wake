@@ -1872,6 +1872,7 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 }
 
 .demo-step-bar {
+  display: block;
   height: 6px;
   width: 100%;
   border-radius: var(--radius-pill);
@@ -1880,6 +1881,7 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
 }
 
 .demo-step-fill {
+  display: block;
   height: 100%;
   width: 0%;
   border-radius: inherit;
