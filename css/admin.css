@@ -952,7 +952,8 @@ body[data-layout="tabs"] .settings-details .settings-chevron {
   border-top: 1px solid var(--border-subtle);
 }
 
-.transition-controls.is-hidden {
+.transition-controls.is-hidden,
+.transition-settings .field.is-hidden {
   display: none;
 }
 
