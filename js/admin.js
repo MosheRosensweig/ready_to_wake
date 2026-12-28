@@ -222,6 +222,52 @@
   let blackPanelRef = null;
   let blackPreviewRef = null;
 
+  function createBgBrightnessControl(id, labelName, getTargetFn) {
+    const field = document.createElement('div');
+    field.className = 'field';
+    const label = document.createElement('label');
+    label.className = 'field-label';
+    label.htmlFor = `bg-brightness-${id}`;
+    label.textContent = 'Background brightness';
+    const sliderRow = document.createElement('div');
+    sliderRow.className = 'slider-row';
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.className = 'slider';
+    slider.id = `bg-brightness-${id}`;
+    slider.min = '0';
+    slider.max = '100';
+    slider.step = '1';
+    slider.setAttribute('aria-label', `${labelName} background brightness`);
+    const val = document.createElement('span');
+    val.className = 'slider-val';
+    sliderRow.appendChild(slider);
+    sliderRow.appendChild(val);
+    field.appendChild(label);
+    field.appendChild(sliderRow);
+
+    slider.addEventListener('input', () => {
+      const pct = Number(slider.value);
+      getTargetFn().backgroundBrightness = Math.round(pct) / 100;
+      val.textContent = `${Math.round(pct)}%`;
+      onDraftChanged();
+    });
+
+    return { field, slider, val };
+  }
+
+  function getEffectiveBg(obj) {
+    return Schema.applyBrightness(
+      obj.backgroundColor,
+      Number.isFinite(Number(obj.backgroundBrightness)) ? Number(obj.backgroundBrightness) : 1
+    );
+  }
+
+  function getBgBrightnessPct(obj) {
+    const num = Number(obj.backgroundBrightness);
+    return Math.round((Number.isFinite(num) ? num : 1) * 100);
+  }
+
   function ensureStandby() {
     if (!draftConfig.schedule.standby) {
       draftConfig.schedule.standby = {
@@ -802,8 +848,10 @@
     bgControl.appendChild(bgPickerWrap);
     bgControl.appendChild(bgHex);
     bgControl.appendChild(bgPresetsWrap);
+    const bgBrightnessCtrl = createBgBrightnessControl('black', 'Black panel', () => ensureStandby());
     bgSection.appendChild(bgTitle);
     bgSection.appendChild(bgControl);
+    bgSection.appendChild(bgBrightnessCtrl.field);
     modeBody.appendChild(bgSection);
 
     const clockSection = document.createElement('div');
@@ -839,6 +887,8 @@
       bgPicker,
       bgHex,
       bgPresetBtns,
+      bgBrightnessSlider: bgBrightnessCtrl.slider,
+      bgBrightnessVal: bgBrightnessCtrl.val,
       clockRef
     };
   }
@@ -1120,9 +1170,11 @@
       bgControl.appendChild(bgPickerWrap);
       bgControl.appendChild(bgHex);
       bgControl.appendChild(bgPresetsWrap);
+      const bgBrightnessCtrl = createBgBrightnessControl(id, meta.label, () => draftConfig.schedule.phases[id]);
 
       bgSection.appendChild(bgTitle);
       bgSection.appendChild(bgControl);
+      bgSection.appendChild(bgBrightnessCtrl.field);
 
       // Phase Duration stepper right inside Basics (synced with Schedule card)
       const pDurRow = document.createElement('div');
@@ -1510,6 +1562,8 @@
         bgPicker,
         bgHex,
         bgPresetBtns,
+        bgBrightnessSlider: bgBrightnessCtrl.slider,
+        bgBrightnessVal: bgBrightnessCtrl.val,
         clockEnabled,
         details,
         cPickerWrap,
@@ -1554,6 +1608,9 @@
       blackPanelRef.bgPicker.value = standby.backgroundColor;
       blackPanelRef.bgHex.value = standby.backgroundColor;
       blackPanelRef.bgHex.classList.remove('is-invalid');
+      const sbBgPct = getBgBrightnessPct(standby);
+      blackPanelRef.bgBrightnessSlider.value = String(sbBgPct);
+      blackPanelRef.bgBrightnessVal.textContent = `${sbBgPct}%`;
       syncClockControls(blackPanelRef.clockRef, standby.clock);
     }
 
@@ -1569,6 +1626,9 @@
       pRef.bgPicker.value = p.backgroundColor;
       pRef.bgHex.value = p.backgroundColor;
       pRef.bgHex.classList.remove('is-invalid');
+      const bgPct = getBgBrightnessPct(p);
+      pRef.bgBrightnessSlider.value = String(bgPct);
+      pRef.bgBrightnessVal.textContent = `${bgPct}%`;
 
       pRef.clockEnabled.checked = Boolean(p.clock.enabled);
       pRef.cPicker.value = p.clock.color;
@@ -1628,8 +1688,9 @@
       const barSeg = document.createElement('div');
       barSeg.className = 'timeline-seg';
       barSeg.style.flexGrow = String(Math.max(1, seg.durationMinutes));
-      barSeg.style.backgroundColor = seg.phase.backgroundColor;
-      barSeg.style.color = chooseReadableText(seg.phase.backgroundColor);
+      const effectiveSegBg = getEffectiveBg(seg.phase);
+      barSeg.style.backgroundColor = effectiveSegBg;
+      barSeg.style.color = chooseReadableText(effectiveSegBg);
 
       const n = document.createElement('span');
       n.className = 'timeline-seg-name';
@@ -1647,7 +1708,7 @@
       legLeft.className = 'timeline-leg-left';
       const dot = document.createElement('span');
       dot.className = 'swatch-dot';
-      dot.style.backgroundColor = seg.phase.backgroundColor;
+      dot.style.backgroundColor = getEffectiveBg(seg.phase);
       const nameSpan = document.createElement('span');
       nameSpan.textContent = seg.phase.label;
       legLeft.appendChild(dot);
@@ -1674,9 +1735,13 @@
       dom.timelineNote.textContent = `Total duration exceeds 24 hours (${total} min). Reduce one or more phases to fit inside a daily cycle.`;
     } else if (timeline.remainsInFinalPhaseUntilNextStart) {
       if (standby.mode === 'color') {
-        const bgDesc = standby.backgroundColor.toUpperCase() === '#000000'
+        const sbEff = getEffectiveBg(standby);
+        const sbBgPct = getBgBrightnessPct(standby);
+        const bgDesc = sbEff.toUpperCase() === '#000000'
           ? 'pitch black'
-          : (currentMode === 'simple' ? 'your chosen dark color' : `custom color ${standby.backgroundColor}`);
+          : (currentMode === 'simple'
+              ? (sbBgPct < 100 ? `your dimmed color (${sbBgPct}%)` : 'your chosen dark color')
+              : `custom color ${sbEff}${sbBgPct < 100 ? ` (${sbBgPct}%)` : ''}`);
         dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display switches to ${bgDesc} (${sbClockNote}) until the next ${timeline.nextStartLabel} cycle.`;
       } else {
         dom.timelineNote.textContent = `After ${timeline.finalHoldStartLabel}, the display stays on ${lastPhase.label} until the next ${timeline.nextStartLabel} cycle.`;
@@ -1691,8 +1756,11 @@
     if (dom.summaryPreview) {
       dom.summaryPreview.textContent = '4 panels';
     }
+    const sbBgEff = getEffectiveBg(standby);
+    const sbBgPct = getBgBrightnessPct(standby);
+    const lastBgEff = getEffectiveBg(lastPhase);
     if (blackPreviewRef) {
-      const previewBg = isStandbyColor ? standby.backgroundColor : lastPhase.backgroundColor;
+      const previewBg = isStandbyColor ? sbBgEff : lastBgEff;
       const previewClock = isStandbyColor ? sbClock : lastPhase.clock;
       blackPreviewRef.screen.style.backgroundColor = previewBg;
       blackPreviewRef.clockEls.wrapper.classList.toggle('has-seconds', Boolean(previewClock.enabled && previewClock.showSeconds));
@@ -1700,17 +1768,21 @@
       blackPreviewRef.durText.textContent = remainingMins > 0 ? Schedule.formatDuration(remainingMins) : 'Off';
       if (!isStandbyColor) {
         blackPreviewRef.clockMeta.textContent = `Stays ${lastPhase.label}`;
-      } else if (sbClock.enabled) {
-        const metaBits = [`${Math.round(sbClock.opacity * 100)}%`];
-        if (sbClock.showSeconds) metaBits.push('sec');
-        if (sbClock.glow && sbClock.glow !== 'none') metaBits.push('glow');
-        blackPreviewRef.clockMeta.textContent = `Clock ${metaBits.join(' · ')}`;
       } else {
-        blackPreviewRef.clockMeta.textContent = 'No clock';
+        const metaBits = [];
+        if (sbBgPct < 100 && standby.backgroundColor.toUpperCase() !== '#000000') metaBits.push(`Bg ${sbBgPct}%`);
+        if (sbClock.enabled) {
+          metaBits.push(`Clock ${Math.round(sbClock.opacity * 100)}%`);
+          if (sbClock.showSeconds) metaBits.push('sec');
+          if (sbClock.glow && sbClock.glow !== 'none') metaBits.push('glow');
+        } else {
+          metaBits.push('No clock');
+        }
+        blackPreviewRef.clockMeta.textContent = metaBits.join(' · ');
       }
     }
     if (blackPanelRef) {
-      const panelColor = isStandbyColor ? standby.backgroundColor : lastPhase.backgroundColor;
+      const panelColor = isStandbyColor ? sbBgEff : lastBgEff;
       blackPanelRef.card.classList.toggle('is-standby-off', !isStandbyColor);
       blackPanelRef.accent.style.backgroundColor = panelColor;
       blackPanelRef.badge.style.backgroundColor = panelColor;
@@ -1726,11 +1798,12 @@
       blackPanelRef.durPill.textContent = isStandbyColor
         ? `${remainingMins > 0 ? Schedule.formatDuration(remainingMins) : '0m'} · ${sbClock.enabled ? `Clock ${Math.round(sbClock.opacity * 100)}%` : 'No clock'}`
         : `Off (${lastPhase.label})`;
-      blackPanelRef.bgPickerWrap.style.backgroundColor = standby.backgroundColor;
+      blackPanelRef.bgPickerWrap.style.backgroundColor = sbBgEff;
+      blackPanelRef.bgBrightnessVal.textContent = `${sbBgPct}%`;
       blackPanelRef.bgPresetBtns.forEach(({ hex, el }) => {
         el.classList.toggle('is-active', hex.toUpperCase() === standby.backgroundColor.toUpperCase());
       });
-      refreshClockControlsVisual(blackPanelRef.clockRef, sbClock, standby.backgroundColor);
+      refreshClockControlsVisual(blackPanelRef.clockRef, sbClock, sbBgEff);
     }
   }
 
@@ -1744,24 +1817,28 @@
       const dr = durationRefs[id];
       const cr = phaseRefs[id];
 
-      // Preview card
-      pr.screen.style.backgroundColor = p.backgroundColor;
+      // Preview card (shows exact dimmed background color!)
+      const effectiveBg = getEffectiveBg(p);
+      const bgPct = getBgBrightnessPct(p);
+      pr.screen.style.backgroundColor = effectiveBg;
       pr.clockEls.wrapper.classList.toggle('has-seconds', Boolean(p.clock.enabled && p.clock.showSeconds));
       ClockView.applyClockState(pr.clockEls, p.clock, nowMs, tz);
       pr.durText.textContent = Number.isFinite(p.durationMinutes) && p.durationMinutes >= 1
         ? Schedule.formatDuration(p.durationMinutes)
         : '—';
+      const metaBits = [];
+      if (bgPct < 100) metaBits.push(`Bg ${bgPct}%`);
       if (p.clock.enabled) {
-        const metaBits = [`${Math.round(p.clock.opacity * 100)}%`];
+        metaBits.push(`Clock ${Math.round(p.clock.opacity * 100)}%`);
         if (p.clock.showSeconds) metaBits.push('sec');
         if (p.clock.glow && p.clock.glow !== 'none') metaBits.push('glow');
-        pr.clockMeta.textContent = `Clock ${metaBits.join(' · ')}`;
       } else {
-        pr.clockMeta.textContent = 'No clock';
+        metaBits.push('No clock');
       }
+      pr.clockMeta.textContent = metaBits.join(' · ');
 
       // Duration row (Schedule card + Phase card Basics)
-      dr.dot.style.backgroundColor = p.backgroundColor;
+      dr.dot.style.backgroundColor = effectiveBg;
       const isDurValid = Number.isInteger(p.durationMinutes) && p.durationMinutes >= Schema.MIN_PHASE_MINUTES && p.durationMinutes <= Schema.MAX_PHASE_MINUTES;
       dr.input.classList.toggle('is-invalid', !isDurValid);
       dr.human.textContent = isDurValid ? Schedule.formatDuration(p.durationMinutes) : 'Enter 1–1440 min';
@@ -1779,16 +1856,17 @@
       }
 
       // Phase card styling & inline preview
-      cr.accent.style.backgroundColor = p.backgroundColor;
-      cr.badge.style.backgroundColor = p.backgroundColor;
-      if (dom.tabDots[id]) dom.tabDots[id].style.backgroundColor = p.backgroundColor;
-      cr.inlinePreview.style.backgroundColor = p.backgroundColor;
+      cr.accent.style.backgroundColor = effectiveBg;
+      cr.badge.style.backgroundColor = effectiveBg;
+      if (dom.tabDots[id]) dom.tabDots[id].style.backgroundColor = effectiveBg;
+      cr.inlinePreview.style.backgroundColor = effectiveBg;
       cr.inlineClockEls.wrapper.classList.toggle('has-seconds', Boolean(p.clock.enabled && p.clock.showSeconds));
       ClockView.applyClockState(cr.inlineClockEls, p.clock, nowMs, tz);
       cr.durPill.textContent = isDurValid
-        ? `${Schedule.formatDuration(p.durationMinutes)} · ${p.clock.enabled ? `Clock ${Math.round(p.clock.opacity * 100)}%` : 'No clock'}`
+        ? `${Schedule.formatDuration(p.durationMinutes)}${bgPct < 100 ? ` · Bg ${bgPct}%` : ''} · ${p.clock.enabled ? `Clock ${Math.round(p.clock.opacity * 100)}%` : 'No clock'}`
         : 'Invalid';
-      cr.bgPickerWrap.style.backgroundColor = p.backgroundColor;
+      cr.bgPickerWrap.style.backgroundColor = effectiveBg;
+      cr.bgBrightnessVal.textContent = `${bgPct}%`;
       cr.cPickerWrap.style.backgroundColor = p.clock.color;
 
       cr.bgPresetBtns.forEach(({ hex, el }) => {
@@ -1818,10 +1896,10 @@
         el.classList.toggle('is-active', glowId === (p.clock.glow || 'none'));
       });
 
-      // Helpful contrast warning only when clock is enabled and blended text is faint.
+      // Helpful contrast warning only when clock is enabled and blended text is faint against dimmed bg.
       if (p.clock.enabled) {
-        const blended = Schema.blendOverHex(p.clock.color, p.clock.opacity, p.backgroundColor);
-        const ratio = Schema.contrastRatio(blended, p.backgroundColor);
+        const blended = Schema.blendOverHex(p.clock.color, p.clock.opacity, effectiveBg);
+        const ratio = Schema.contrastRatio(blended, effectiveBg);
         cr.contrastHint.classList.toggle('is-hidden', ratio >= 2.1);
       } else {
         cr.contrastHint.classList.add('is-hidden');
@@ -2114,7 +2192,7 @@
     if (instant) {
       dom.demoOverlay.classList.add('no-transition');
     }
-    dom.demoOverlay.style.backgroundColor = seg.phase.backgroundColor;
+    dom.demoOverlay.style.backgroundColor = getEffectiveBg(seg.phase);
     demoClockEls.wrapper.classList.toggle('has-seconds', Boolean(seg.phase.clock.enabled && seg.phase.clock.showSeconds));
     ClockView.applyClockState(demoClockEls, seg.phase.clock, Date.now(), tz);
     if (instant) {

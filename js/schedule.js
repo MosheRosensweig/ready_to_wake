@@ -236,6 +236,7 @@
         order: segments.length + 1,
         durationMinutes: Math.max(0, Math.round((nextCycleStartMs - cycleEndMs) / 60000)),
         backgroundColor: Schema.normalizeHex(standbyCfg.backgroundColor) || Schema.DEFAULT_STANDBY.backgroundColor,
+        backgroundBrightness: Number.isFinite(Number(standbyCfg.backgroundBrightness)) ? Number(standbyCfg.backgroundBrightness) : 1,
         clock: Schema.clone(standbyCfg.clock || Schema.DEFAULT_STANDBY.clock)
       };
     }

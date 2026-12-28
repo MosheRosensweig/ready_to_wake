@@ -151,6 +151,7 @@ The `Config` sheet uses an extensible `key | value | type | description | update
 | `schedule.standby.clock.*` | `enabled=true`, `glow=medium`, `opacity=0.75` | mixed | Same 8 clock fields (`enabled`, `color`, `opacity`, `showSeconds`, `font`, `scale`, `style`, `glow`) for the outside-cycle screen |
 | `phase.red.durationMinutes` | `30` | number | Red duration (`1`–`1440` min; total `≤ 1440`) |
 | `phase.red.backgroundColor` | `#D93636` | string | Red HEX background |
+| `phase.red.backgroundBrightness` | `1` | number | Red background brightness (`0`–`1.0`, dims toward black without dimming clock) |
 | `phase.red.clock.enabled` | `false` | boolean | Show clock during Red |
 | `phase.red.clock.color` | `#FFFFFF` | string | Clock text HEX color |
 | `phase.red.clock.opacity` | `0.8` | number | Clock opacity (`0.1`–`1.0`) |

@@ -63,14 +63,15 @@
     const phase = state.phase;
     const clockCfg = phase.clock;
 
-    // 1. Update background color only when it actually changes.
-    if (phase.backgroundColor !== lastBgColor) {
-      stage.style.backgroundColor = phase.backgroundColor;
-      document.body.style.backgroundColor = phase.backgroundColor;
+    // 1. Update background color (with brightness dimming toward black) only when it actually changes.
+    const effectiveBg = Schema.applyBrightness(phase.backgroundColor, phase.backgroundBrightness);
+    if (effectiveBg !== lastBgColor) {
+      stage.style.backgroundColor = effectiveBg;
+      document.body.style.backgroundColor = effectiveBg;
       if (metaThemeColor) {
-        metaThemeColor.setAttribute('content', phase.backgroundColor);
+        metaThemeColor.setAttribute('content', effectiveBg);
       }
-      lastBgColor = phase.backgroundColor;
+      lastBgColor = effectiveBg;
     }
 
     // 2. Update accessible label only when phase changes.

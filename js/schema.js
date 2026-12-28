@@ -22,6 +22,8 @@
   const MAX_CLOCK_OPACITY = 1;
   const MIN_CLOCK_SCALE = 0.5;
   const MAX_CLOCK_SCALE = 1.5;
+  const MIN_BG_BRIGHTNESS = 0;
+  const MAX_BG_BRIGHTNESS = 1;
 
   const CLOCK_FONTS = [
     { id: 'rounded', label: 'Rounded' },
@@ -60,6 +62,7 @@
   const DEFAULT_STANDBY = {
     mode: 'color',
     backgroundColor: '#000000',
+    backgroundBrightness: 1,
     presets: ['#000000', '#0A0E17', '#0F172A', '#1E1B4B', '#1C1917'],
     clock: {
       enabled: true,
@@ -199,6 +202,7 @@
         order: meta.order,
         durationMinutes: meta.defaultDuration,
         backgroundColor: meta.defaultBackground,
+        backgroundBrightness: 1,
         clock: {
           enabled: meta.defaultClock.enabled,
           color: meta.defaultClock.color,
@@ -223,6 +227,7 @@
         standby: {
           mode: DEFAULT_STANDBY.mode,
           backgroundColor: DEFAULT_STANDBY.backgroundColor,
+          backgroundBrightness: DEFAULT_STANDBY.backgroundBrightness,
           clock: clone(DEFAULT_STANDBY.clock)
         },
         phases
@@ -461,6 +466,12 @@
     if (!standbyBg) {
       errors.push('Outside-cycle background color must be a valid 6-digit HEX color.');
     }
+    const standbyBrightnessRaw = standbyRaw.backgroundBrightness !== undefined && standbyRaw.backgroundBrightness !== null && String(standbyRaw.backgroundBrightness).trim() !== ''
+      ? parseStrictNumber(standbyRaw.backgroundBrightness)
+      : DEFAULT_STANDBY.backgroundBrightness;
+    if (standbyBrightnessRaw === null || standbyBrightnessRaw < MIN_BG_BRIGHTNESS || standbyBrightnessRaw > MAX_BG_BRIGHTNESS) {
+      errors.push('Outside-cycle background brightness must be between 0% and 100%.');
+    }
     const standbyClock = validateClockSettings(
       standbyRaw.clock,
       DEFAULT_STANDBY.clock,
@@ -502,6 +513,13 @@
         errors.push(`${meta.label} background color must be a valid 6-digit HEX color (e.g. ${meta.defaultBackground}).`);
       }
 
+      const bgBrightnessRaw = pRaw.backgroundBrightness !== undefined && pRaw.backgroundBrightness !== null && String(pRaw.backgroundBrightness).trim() !== ''
+        ? parseStrictNumber(pRaw.backgroundBrightness)
+        : 1;
+      if (bgBrightnessRaw === null || bgBrightnessRaw < MIN_BG_BRIGHTNESS || bgBrightnessRaw > MAX_BG_BRIGHTNESS) {
+        errors.push(`${meta.label} background brightness must be between 0% and 100%.`);
+      }
+
       const clockNormalized = validateClockSettings(
         pRaw.clock,
         Object.assign({}, meta.defaultClock, DEFAULT_CLOCK_APPEARANCE),
@@ -524,6 +542,7 @@
         order,
         durationMinutes: durRaw !== null ? Math.round(durRaw) : meta.defaultDuration,
         backgroundColor: bgColor || meta.defaultBackground,
+        backgroundBrightness: bgBrightnessRaw !== null ? Math.round(bgBrightnessRaw * 100) / 100 : 1,
         clock: clockNormalized
       };
     }
@@ -550,6 +569,7 @@
           standby: {
             mode: STANDBY_MODES.includes(standbyMode) ? standbyMode : DEFAULT_STANDBY.mode,
             backgroundColor: standbyBg || DEFAULT_STANDBY.backgroundColor,
+            backgroundBrightness: standbyBrightnessRaw !== null ? Math.round(standbyBrightnessRaw * 100) / 100 : DEFAULT_STANDBY.backgroundBrightness,
             clock: standbyClock
           },
           phases
@@ -569,26 +589,31 @@
   // Canonical signature of visual/behavioral settings (ignores revision/updatedAt)
   // so polls do not trigger unnecessary transitions or DOM churn.
   function computeSignature(config) {
-    const ordered = getOrderedPhases(config).map((p) => ({
-      id: p.id,
-      order: p.order,
-      durationMinutes: p.durationMinutes,
-      backgroundColor: p.backgroundColor,
-      clock: {
-        enabled: Boolean(p.clock.enabled),
-        color: p.clock.color,
-        opacity: Math.round(Number(p.clock.opacity) * 100) / 100,
-        showSeconds: Boolean(p.clock.showSeconds),
-        font: p.clock.font || DEFAULT_CLOCK_APPEARANCE.font,
-        scale: Math.round((Number(p.clock.scale) || DEFAULT_CLOCK_APPEARANCE.scale) * 100) / 100,
-        style: p.clock.style || DEFAULT_CLOCK_APPEARANCE.style,
-        glow: p.clock.glow || DEFAULT_CLOCK_APPEARANCE.glow
-      }
-    }));
+    const ordered = getOrderedPhases(config).map((p) => {
+      const bgB = Number(p.backgroundBrightness);
+      return {
+        id: p.id,
+        order: p.order,
+        durationMinutes: p.durationMinutes,
+        backgroundColor: p.backgroundColor,
+        backgroundBrightness: Math.round((Number.isFinite(bgB) ? bgB : 1) * 100) / 100,
+        clock: {
+          enabled: Boolean(p.clock.enabled),
+          color: p.clock.color,
+          opacity: Math.round(Number(p.clock.opacity) * 100) / 100,
+          showSeconds: Boolean(p.clock.showSeconds),
+          font: p.clock.font || DEFAULT_CLOCK_APPEARANCE.font,
+          scale: Math.round((Number(p.clock.scale) || DEFAULT_CLOCK_APPEARANCE.scale) * 100) / 100,
+          style: p.clock.style || DEFAULT_CLOCK_APPEARANCE.style,
+          glow: p.clock.glow || DEFAULT_CLOCK_APPEARANCE.glow
+        }
+      };
+    });
     const standby = (config.schedule && config.schedule.standby) || DEFAULT_STANDBY;
     const sbClock = standby.clock || DEFAULT_STANDBY.clock;
     const sbOpacity = Number(sbClock.opacity);
     const sbScale = Number(sbClock.scale);
+    const sbBgB = Number(standby.backgroundBrightness);
     return JSON.stringify({
       version: config.version,
       timezone: config.timezone,
@@ -597,6 +622,7 @@
       standby: {
         mode: standby.mode || DEFAULT_STANDBY.mode,
         backgroundColor: standby.backgroundColor || DEFAULT_STANDBY.backgroundColor,
+        backgroundBrightness: Math.round((Number.isFinite(sbBgB) ? sbBgB : DEFAULT_STANDBY.backgroundBrightness) * 100) / 100,
         clock: {
           enabled: Boolean(sbClock.enabled),
           color: sbClock.color || DEFAULT_STANDBY.clock.color,
@@ -645,6 +671,7 @@
       ['schedule.startTime', config.schedule.startTime, 'string', 'Daily cycle start time (24h HH:MM)', ts],
       ['schedule.standby.mode', standby.mode || DEFAULT_STANDBY.mode, 'string', 'Outside-cycle mode (last-phase or color)', ts],
       ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY.backgroundColor, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts],
+      ['schedule.standby.backgroundBrightness', String(Math.round((Number.isFinite(Number(standby.backgroundBrightness)) ? Number(standby.backgroundBrightness) : 1) * 100) / 100), 'number', 'Outside-cycle background brightness (0 to 1.0)', ts],
       ['schedule.standby.clock.enabled', String(Boolean(sbClock.enabled)), 'boolean', 'Show clock outside wake cycle', ts],
       ['schedule.standby.clock.color', sbClock.color || DEFAULT_STANDBY.clock.color, 'string', 'Outside-cycle clock HEX color', ts],
       ['schedule.standby.clock.opacity', String(Math.round((Number(sbClock.opacity) || DEFAULT_STANDBY.clock.opacity) * 100) / 100), 'number', 'Outside-cycle clock opacity (0.1 to 1.0)', ts],
@@ -663,6 +690,7 @@
         [`${prefix}.order`, String(phase.order), 'number', `Sequence order for ${label} phase`, ts],
         [`${prefix}.durationMinutes`, String(phase.durationMinutes), 'number', `Duration of ${label} phase in minutes`, ts],
         [`${prefix}.backgroundColor`, phase.backgroundColor, 'string', `Background HEX color for ${label} phase`, ts],
+        [`${prefix}.backgroundBrightness`, String(Math.round((Number.isFinite(Number(phase.backgroundBrightness)) ? Number(phase.backgroundBrightness) : 1) * 100) / 100), 'number', `Background brightness (0 to 1.0) for ${label} phase`, ts],
         [`${prefix}.clock.enabled`, String(Boolean(phase.clock.enabled)), 'boolean', `Show clock during ${label} phase`, ts],
         [`${prefix}.clock.color`, phase.clock.color, 'string', `Clock text HEX color during ${label} phase`, ts],
         [`${prefix}.clock.opacity`, String(Math.round(phase.clock.opacity * 100) / 100), 'number', `Clock opacity (0.1 to 1.0) during ${label} phase`, ts],
@@ -717,6 +745,7 @@
           order: map[`${p}.order`],
           durationMinutes: map[`${p}.durationMinutes`],
           backgroundColor: map[`${p}.backgroundColor`],
+          backgroundBrightness: map[`${p}.backgroundBrightness`],
           clock: {
             enabled: map[`${p}.clock.enabled`],
             color: map[`${p}.clock.color`],
@@ -742,6 +771,7 @@
         standby: {
           mode: map['schedule.standby.mode'],
           backgroundColor: map['schedule.standby.backgroundColor'],
+          backgroundBrightness: map['schedule.standby.backgroundBrightness'],
           clock: [
             'enabled',
             'color',
@@ -873,6 +903,19 @@
     return (lighter + 0.05) / (darker + 0.05);
   }
 
+  function applyBrightness(hex, brightness) {
+    const norm = normalizeHex(hex) || '#000000';
+    const bRaw = Number(brightness);
+    const b = Number.isFinite(bRaw) ? Math.max(MIN_BG_BRIGHTNESS, Math.min(MAX_BG_BRIGHTNESS, bRaw)) : 1;
+    if (b >= 0.999) return norm;
+    const rgb = hexToRgb(norm);
+    if (!rgb) return norm;
+    const r = Math.round(rgb.r * b);
+    const g = Math.round(rgb.g * b);
+    const bl = Math.round(rgb.b * b);
+    return '#' + [r, g, bl].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
   return {
     SCHEMA_VERSION,
     MAX_CYCLE_MINUTES,
@@ -882,6 +925,8 @@
     MAX_CLOCK_OPACITY,
     MIN_CLOCK_SCALE,
     MAX_CLOCK_SCALE,
+    MIN_BG_BRIGHTNESS,
+    MAX_BG_BRIGHTNESS,
     CLOCK_FONTS,
     CLOCK_FONT_IDS,
     CLOCK_STYLES,
@@ -909,6 +954,7 @@
     rowsToConfig,
     configToCsv,
     parseCsv,
+    applyBrightness,
     blendOverHex,
     contrastRatio
   };

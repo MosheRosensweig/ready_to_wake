@@ -184,6 +184,7 @@ function createDefaultState_() {
       order: m.order,
       durationMinutes: m.durationMinutes,
       backgroundColor: m.backgroundColor,
+      backgroundBrightness: 1,
       clock: {
         enabled: m.clockEnabled,
         color: m.clockColor,
@@ -207,6 +208,7 @@ function createDefaultState_() {
       standby: {
         mode: DEFAULT_STANDBY_MODE,
         backgroundColor: DEFAULT_STANDBY_BG,
+        backgroundBrightness: 1,
         clock: {
           enabled: DEFAULT_STANDBY_CLOCK.enabled,
           color: DEFAULT_STANDBY_CLOCK.color,
@@ -251,6 +253,7 @@ function readStateFromSheet_() {
       standby: {
         mode: map['schedule.standby.mode'] || DEFAULT_STANDBY_MODE,
         backgroundColor: map['schedule.standby.backgroundColor'] || DEFAULT_STANDBY_BG,
+        backgroundBrightness: map['schedule.standby.backgroundBrightness'] !== undefined ? map['schedule.standby.backgroundBrightness'] : 1,
         clock: {
           enabled: map['schedule.standby.clock.enabled'] !== undefined ? map['schedule.standby.clock.enabled'] : DEFAULT_STANDBY_CLOCK.enabled,
           color: map['schedule.standby.clock.color'] || DEFAULT_STANDBY_CLOCK.color,
@@ -276,6 +279,7 @@ function readStateFromSheet_() {
       order: map[p + '.order'] !== undefined ? map[p + '.order'] : m.order,
       durationMinutes: map[p + '.durationMinutes'] !== undefined ? map[p + '.durationMinutes'] : m.durationMinutes,
       backgroundColor: map[p + '.backgroundColor'] || m.backgroundColor,
+      backgroundBrightness: map[p + '.backgroundBrightness'] !== undefined ? map[p + '.backgroundBrightness'] : 1,
       clock: {
         enabled: map[p + '.clock.enabled'] !== undefined ? map[p + '.clock.enabled'] : m.clockEnabled,
         color: map[p + '.clock.color'] || m.clockColor,
@@ -330,6 +334,7 @@ function writeStateToSheet_(state) {
     ['schedule.startTime', sanitizeSheetText_(state.schedule.startTime), 'string', 'Daily cycle start time (24h HH:MM)', ts],
     ['schedule.standby.mode', sanitizeSheetText_(standby.mode || DEFAULT_STANDBY_MODE), 'string', 'Outside-cycle mode (last-phase or color)', ts],
     ['schedule.standby.backgroundColor', standby.backgroundColor || DEFAULT_STANDBY_BG, 'string', 'Outside-cycle solid HEX color (when mode=color)', ts],
+    ['schedule.standby.backgroundBrightness', String(Math.round((standby.backgroundBrightness !== undefined && isFinite(Number(standby.backgroundBrightness)) ? Number(standby.backgroundBrightness) : 1) * 100) / 100), 'number', 'Outside-cycle background brightness (0 to 1.0)', ts],
     ['schedule.standby.clock.enabled', String(Boolean(sbClock.enabled)), 'boolean', 'Show clock outside wake cycle', ts],
     ['schedule.standby.clock.color', sbClock.color || DEFAULT_STANDBY_CLOCK.color, 'string', 'Outside-cycle clock HEX color', ts],
     ['schedule.standby.clock.opacity', String(Math.round((Number(sbClock.opacity) || DEFAULT_STANDBY_CLOCK.opacity) * 100) / 100), 'number', 'Outside-cycle clock opacity (0.1 to 1.0)', ts],
@@ -350,6 +355,7 @@ function writeStateToSheet_(state) {
       [prefix + '.order', String(p.order), 'number', 'Sequence order for ' + label + ' phase', ts],
       [prefix + '.durationMinutes', String(p.durationMinutes), 'number', 'Duration of ' + label + ' phase in minutes', ts],
       [prefix + '.backgroundColor', p.backgroundColor, 'string', 'Background HEX color for ' + label + ' phase', ts],
+      [prefix + '.backgroundBrightness', String(Math.round((p.backgroundBrightness !== undefined && isFinite(Number(p.backgroundBrightness)) ? Number(p.backgroundBrightness) : 1) * 100) / 100), 'number', 'Background brightness (0 to 1.0) for ' + label + ' phase', ts],
       [prefix + '.clock.enabled', String(Boolean(p.clock.enabled)), 'boolean', 'Show clock during ' + label + ' phase', ts],
       [prefix + '.clock.color', p.clock.color, 'string', 'Clock text HEX color during ' + label + ' phase', ts],
       [prefix + '.clock.opacity', String(Math.round(p.clock.opacity * 100) / 100), 'number', 'Clock opacity (0.1 to 1.0) during ' + label + ' phase', ts],
@@ -540,6 +546,12 @@ function validateConfig_(raw) {
   if (!standbyBg) {
     errors.push('standby.backgroundColor must be a valid HEX color.');
   }
+  var standbyBgB = standbyRaw.backgroundBrightness !== undefined && standbyRaw.backgroundBrightness !== null && String(standbyRaw.backgroundBrightness).trim() !== ''
+    ? Number(standbyRaw.backgroundBrightness)
+    : 1;
+  if (!isFinite(standbyBgB) || standbyBgB < 0 || standbyBgB > 1) {
+    errors.push('standby.backgroundBrightness must be between 0 and 1.');
+  }
   var standbyClock = validateClock_(standbyRaw.clock, DEFAULT_STANDBY_CLOCK, 'Standby', errors, false);
 
   var phases = {};
@@ -563,6 +575,13 @@ function validateConfig_(raw) {
 
     var bg = normalizeHex_(pRaw.backgroundColor);
     if (!bg) errors.push(m.label + ' backgroundColor must be a valid HEX color.');
+
+    var bgB = pRaw.backgroundBrightness !== undefined && pRaw.backgroundBrightness !== null && String(pRaw.backgroundBrightness).trim() !== ''
+      ? Number(pRaw.backgroundBrightness)
+      : 1;
+    if (!isFinite(bgB) || bgB < 0 || bgB > 1) {
+      errors.push(m.label + ' backgroundBrightness must be between 0 and 1.');
+    }
 
     var clockNormalized = validateClock_(
       pRaw.clock,
@@ -588,6 +607,7 @@ function validateConfig_(raw) {
       order: order,
       durationMinutes: dur,
       backgroundColor: bg,
+      backgroundBrightness: Math.round(bgB * 100) / 100,
       clock: clockNormalized
     };
   }
@@ -617,6 +637,7 @@ function validateConfig_(raw) {
         standby: {
           mode: standbyMode,
           backgroundColor: standbyBg,
+          backgroundBrightness: Math.round(standbyBgB * 100) / 100,
           clock: standbyClock
         },
         phases: phases
