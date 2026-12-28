@@ -433,31 +433,33 @@
     colorLabel.textContent = 'Icon color';
     const colorControl = document.createElement('div');
     colorControl.className = 'color-control';
-    const pickerWrap = document.createElement('div');
+    const pickerWrap = document.createElement('label');
     pickerWrap.className = 'color-picker-wrap';
+    pickerWrap.setAttribute('aria-label', `${labelName} icon color picker`);
     const picker = document.createElement('input');
     picker.type = 'color';
-    picker.setAttribute('aria-label', `${labelName} icon color picker`);
+    picker.className = 'color-picker-input';
     pickerWrap.appendChild(picker);
 
     const hexInput = document.createElement('input');
     hexInput.type = 'text';
-    hexInput.className = 'input hex-input advanced-only';
+    hexInput.className = 'input hex-input';
     hexInput.id = `icon-hex-${id}`;
     hexInput.maxLength = 7;
     hexInput.placeholder = defaultColor || '#FFFFFF';
     hexInput.spellcheck = false;
     hexInput.autocomplete = 'off';
+    hexInput.setAttribute('aria-label', `${labelName} icon HEX code`);
 
     const presetsWrap = document.createElement('div');
-    presetsWrap.className = 'presets';
+    presetsWrap.className = 'preset-row';
     const presetColors = [defaultColor, ...Schema.DEFAULT_ICON_PRESETS]
       .map((h) => Schema.normalizeHex(h))
       .filter((h, i, arr) => h && arr.indexOf(h) === i);
     const presetBtns = presetColors.map((hex) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'preset-btn';
+      btn.className = 'preset-dot';
       btn.style.backgroundColor = hex;
       btn.title = hex;
       btn.setAttribute('aria-label', `Set ${labelName} icon color to ${hex}`);
